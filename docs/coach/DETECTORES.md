@@ -1,0 +1,72 @@
+# Detectores de movimento do Coach
+
+> Issue #20 (03/12/2026). Fonte: `src/game/systems/exerciseRepDetectors.ts` (detectores) e
+> `CAMERA_SUPPORT` em `src/app/coach/catalog.ts` (quem usa qual). Validação real: `#/coach/lab`.
+
+Um exercício tem "câmera opcional" quando `cameraReady(id)` é verdadeiro: ele não é `manualOnly` e o seu
+`detector` existe no registro do seu tipo (`DETECTORS` para reps, `HOLD_DETECTORS` para tempo). Os 31
+exercícios do catálogo legado já nascem com detector. Os 10 extras do Coach e os 116 da biblioteca de
+referência nascem manuais; `CAMERA_SUPPORT` liga 77 deles a um detector cujo sinal é o movimento principal.
+
+A regra para entrar no mapa: **o que o detector mede tem de ser o que o exercício faz**. Variações que
+mudam só a pegada, o implemento ou o ritmo (rosca Zottman, supino Tate, flexão diamante) compartilham o
+detector do movimento-base. Exercícios cujo sinal não aparece numa câmera 2D (torções deitadas, posturas
+de yoga, movimentos de um braço só vistos de frente) seguem manuais.
+
+## Detectores por sinal
+
+| Detector | Classe | Câmera | Sinal | Usado por |
+|---|---|---|---|---|
+| `squat`, `sumoSquat`, `jumpSquat`, `squatCycle` | `SquatCycleRep` | frente | queda do quadril em coxas | agachamentos, agachamento parcial, agachamento com queda |
+| `lunge` | `SquatCycleRep(0.7)` | frente | queda do quadril (menor) | afundos, búlgaro, base dividida, afundo com salto |
+| `lateralLunge`, `skater`, `sideStep` | `HipShiftRep` | frente | quadril sai do centro, alternado | afundo lateral, patinador, passos laterais |
+| `highKnee`, `elbowToKnee`, `march` | `HighKneeRep` | frente | joelho sobe em relação ao quadril, alternado | joelho alto, corrida, marcha controlada |
+| `buttKick` | `ButtKickRep` | frente | calcanhar sobe atrás | chute no glúteo |
+| `crossKick`, `twistKneePull` | `CrossBodyRep` | frente | mão perto do joelho oposto | chute cruzado, toque cruzado no pé, chute com toque |
+| `calfRaise` | `CalfRaiseRep` | frente | cabeça sobe ~2 % da altura | panturrilha, elevação dos calcanhares, saltitos |
+| `jumpingJack` | `JumpingJackRep` | frente | pernas abrem e braços sobem | polichinelo, polichinelo frontal |
+| `burpee` | `BurpeeRep` | frente | quadril vai ao chão e volta | burpee |
+| `armsUp`, `shoulderCircle` | `ArmsUpCycleRep` | frente | os dois pulsos acima dos ombros e voltam | passada com braços, push press, Arnold, mobilidade de ombros |
+| `lateralRaise` | `LateralRaiseRep` | frente | pulsos do quadril à altura do ombro | elevação lateral, frontal, remada alta |
+| `trunkRotation` | `TrunkRotationRep` | frente | rotação da linha dos ombros | rotação de tronco, rotação russa |
+| `lateralLean`, `lateralHop` | `LateralLeanRep` | frente | ombros deslocam em relação ao quadril | alongamento lateral, saltito lateral, inclinação sentada |
+| `pullup` | `PullupRep` | frente | pendurado, nariz sobe até a linha dos pulsos | barra fixa, supinada, negativa |
+| `scapularPull` | `ScapularPullRep` | frente | pendurado, ombros sobem ~12 % do torso em relação aos pulsos | barra escapular |
+| `pushup`, `dip`, `inclinePushup`, `wallPushup` | `PushupRep` | lateral | ângulo do cotovelo até 90° | flexões, supinos, mergulho, flexão na parede, tríceps |
+| `row` | `PushupRep(80)` | lateral | ângulo do cotovelo até 80° | remadas (elástico, Pendlay, curvada, pegada inversa) |
+| `curl` | `PushupRep(60)` | lateral | ângulo do cotovelo até 60° | roscas, tríceps testa |
+| `hipHinge` | `HipHingeRep` | lateral | tronco inclina até 60° da vertical a partir do quadril | terra romeno, terra com encolhimento, unilateral, bom dia, balanço |
+| `crunch` | `CrunchRep` | lateral | tronco sobe acima da horizontal | abdominal, alcance vertical, com torção |
+| `gluteBridge` | `GluteBridgeRep` | lateral | extensão ombro–quadril–joelho | ponte, pontes com calcanhar no banco |
+| `legRaise` | `LegRaiseRep` | lateral | pernas sobem até ~70° | elevação de pernas |
+| `legExtension` | `LegExtensionRep` | lateral | joelho estende (perna mais estendida) e volta | dead bug, abdominal encolhe e estende |
+| `mountainClimber` | `MountainClimberRep` | lateral | joelho vai ao ombro em prancha alta | escalador, prancha aranha |
+| `superman` | `SupermanRep` | lateral | mão e pé saem do chão | super-homem |
+| `plank`, `sidePlank` (tempo) | `PlankHold` | lateral | corpo reto e horizontal | prancha, prancha lateral, prancha alta |
+| `wallSit` (tempo) | `WallSitHold` | frente | quadril na altura do joelho | cadeira isométrica |
+| `hang` (tempo) | `HangHold` | frente | pulsos acima da cabeça, braços esticados | sustentação na barra |
+| `armsOut` (tempo) | `ArmsOutHold` | frente | pulsos na linha dos ombros, cotovelos esticados | mobilidade de braços e punhos |
+
+Câmera **lateral** usa o checador de enquadramento de chão (`detectFloorFramingIssue`): exige ombro,
+quadril e tornozelo de um lado visíveis; serve tanto deitado quanto em pé de perfil.
+
+## Limites conhecidos (para o laboratório)
+
+- `calfRaise` e `scapularPull` medem deslocamentos pequenos (2 % da altura, 12 % do torso); exigem câmera
+  parada e corpo inteiro no quadro.
+- `hang` não distingue "pendurado" de "em pé com os braços para cima": mede a posição, não a carga.
+- `legExtension` conta cada perna como uma repetição (de lado as duas se sobrepõem) — no dead bug isso é o
+  esperado ("alterne"); na contagem o app soma as duas.
+- `sideStep` depende de um centro que se adapta devagar; passos muito lentos ou sempre para o mesmo lado
+  deixam de contar.
+- Exercícios de um braço só (remada apoiada, elevação diagonal) e giros deitados (limpador de para-brisa,
+  torção espinhal) seguem manuais por falta de sinal confiável em 2D.
+
+## Como adicionar um exercício ao mapa
+
+1. Confira se um detector existente mede o movimento principal; se não, crie um na família certa
+   (`CycleDetector` para "sai e volta", `AlternatingDetector` para L/R, `HoldDetector` para isométricos).
+2. Registre em `DETECTORS`/`HOLD_DETECTORS` com um id de sinal (não de exercício).
+3. Adicione `'<id>': front('<detector>')` ou `side(...)` em `CAMERA_SUPPORT`.
+4. Rode `npm run test:coach` (o teste em `tests/coach/detectors.test.mjs` valida o mapa) e valide no
+   `#/coach/lab` com a câmera real.

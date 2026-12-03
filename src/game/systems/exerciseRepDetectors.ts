@@ -317,11 +317,16 @@ abstract class CycleDetector extends AmplitudeBase implements RepDetector {
   }
 }
 
-/** Flexão (câmera lateral): ângulo do cotovelo. 90° = amplitude completa. */
+/**
+ * Flexão (câmera lateral): ângulo do cotovelo. `fullAngle` = ângulo que vale amplitude 1
+ * (90° na flexão e na remada; ~60° na rosca). Serve a qualquer flexão/extensão de cotovelo vista de lado.
+ */
 export class PushupRep extends CycleDetector {
   readonly focusJoints = [KP.LEFT_ELBOW, KP.RIGHT_ELBOW];
   protected readonly enterAt = 0.45;
   protected readonly exitAt = 0.2;
+  private readonly fullAngle: number;
+  constructor(fullAngle = 90) { super(); this.fullAngle = fullAngle; }
   protected progressOf(frame: PoseFrame): number | null {
     const s = bestSide(frame, [[KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER], [KP.LEFT_ELBOW, KP.RIGHT_ELBOW], [KP.LEFT_WRIST, KP.RIGHT_WRIST]]);
     const sh = frame.keypoints[s === 'L' ? KP.LEFT_SHOULDER : KP.RIGHT_SHOULDER];
@@ -329,7 +334,7 @@ export class PushupRep extends CycleDetector {
     const wr = frame.keypoints[s === 'L' ? KP.LEFT_WRIST : KP.RIGHT_WRIST];
     if (!visible(sh) || !visible(el) || !visible(wr)) return null;
     const angle = jointAngle(sh, el, wr);
-    return (165 - angle) / (165 - 90);
+    return (165 - angle) / (165 - this.fullAngle);
   }
 }
 
@@ -624,6 +629,148 @@ export class WallSitHold implements HoldDetector {
   }
 }
 
+/**
+ * Sustentação na barra (de frente): os dois pulsos acima da cabeça, braços esticados.
+ * Em 2D não dá para saber se os pés saíram do chão; o que se mede é a posição de sustentação.
+ */
+export class HangHold implements HoldDetector {
+  readonly focusJoints = [KP.LEFT_WRIST, KP.RIGHT_WRIST];
+  liveAmplitude = 0;
+  reset(): void { this.liveAmplitude = 0; }
+  process(frame: PoseFrame): boolean {
+    const k = frame.keypoints;
+    const ls = k[KP.LEFT_SHOULDER]; const rs = k[KP.RIGHT_SHOULDER];
+    const lw = k[KP.LEFT_WRIST]; const rw = k[KP.RIGHT_WRIST];
+    const lh = k[KP.LEFT_HIP]; const rh = k[KP.RIGHT_HIP];
+    const nose = k[KP.NOSE];
+    if (!visible(ls) || !visible(rs) || !visible(lw) || !visible(rw) || !visible(lh) || !visible(rh)) { this.liveAmplitude = 0; return false; }
+    const shoY = (ls.y + rs.y) / 2;
+    const torso = Math.max(0.08, (lh.y + rh.y) / 2 - shoY);
+    // Pulso mais baixo manda; braço esticado acima da cabeça fica ≳ 1 torso acima do ombro.
+    const lowWrist = Math.max(lw.y, rw.y);
+    const reach = (shoY - lowWrist) / torso;
+    const headY = visible(nose) ? nose.y : shoY - 0.3 * torso;
+    this.liveAmplitude = clamp01((reach - 0.4) / 0.5);
+    return reach > 0.75 && lowWrist < headY;
+  }
+}
+
+/** Barra fixa (de frente): pendurado, o nariz sobe até a linha dos pulsos e volta à sustentação. */
+export class PullupRep extends CycleDetector {
+  readonly focusJoints = [KP.LEFT_WRIST, KP.RIGHT_WRIST, KP.NOSE];
+  protected readonly enterAt = 0.55;
+  protected readonly exitAt = 0.2;
+  protected progressOf(frame: PoseFrame): number | null {
+    const k = frame.keypoints;
+    const nose = k[KP.NOSE];
+    const lw = k[KP.LEFT_WRIST]; const rw = k[KP.RIGHT_WRIST];
+    const ls = k[KP.LEFT_SHOULDER]; const rs = k[KP.RIGHT_SHOULDER];
+    const lh = k[KP.LEFT_HIP]; const rh = k[KP.RIGHT_HIP];
+    if (!visible(nose) || !visible(lw) || !visible(rw) || !visible(ls) || !visible(rs) || !visible(lh) || !visible(rh)) return null;
+    const shoY = (ls.y + rs.y) / 2;
+    const torso = Math.max(0.08, (lh.y + rh.y) / 2 - shoY);
+    const wristY = (lw.y + rw.y) / 2;
+    if (wristY > shoY) return null; // mãos abaixo dos ombros: não está na barra
+    // Pendurado, o nariz fica ~1 torso abaixo dos pulsos; no topo, na linha deles.
+    const gap = (nose.y - wristY) / torso;
+    return (1 - gap) / 0.85;
+  }
+}
+
+/** Barra escapular (de frente): pendurado, os ombros descem/sobem em relação aos pulsos sem dobrar o cotovelo. */
+export class ScapularPullRep extends AmplitudeBase implements RepDetector {
+  readonly focusJoints = [KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER];
+  private relaxed: number | null = null;
+  private isUp = false;
+  reset(): void { this.relaxed = null; this.isUp = false; this.resetAmp(); }
+  process(frame: PoseFrame): boolean {
+    const k = frame.keypoints;
+    const ls = k[KP.LEFT_SHOULDER]; const rs = k[KP.RIGHT_SHOULDER];
+    const lw = k[KP.LEFT_WRIST]; const rw = k[KP.RIGHT_WRIST];
+    const lh = k[KP.LEFT_HIP]; const rh = k[KP.RIGHT_HIP];
+    if (!visible(ls) || !visible(rs) || !visible(lw) || !visible(rw) || !visible(lh) || !visible(rh)) return false;
+    const shoY = (ls.y + rs.y) / 2;
+    const torso = Math.max(0.08, (lh.y + rh.y) / 2 - shoY);
+    const wristY = (lw.y + rw.y) / 2;
+    if (wristY > shoY) return false; // não está pendurado
+    // Distância pulso→ombro em torsos; encurta quando a escápula desce e o corpo sobe.
+    const gap = (shoY - wristY) / torso;
+    if (this.relaxed === null) { this.relaxed = gap; return false; }
+    // Relaxado = maior distância vista, com decaimento lento (o corpo pode se acomodar).
+    this.relaxed = Math.max(gap, this.relaxed * 0.995 + gap * 0.005);
+    const pull = (this.relaxed - gap) / 0.12;
+    this.track(pull);
+    const now = frame.timestamp;
+    if (!this.isUp && pull > 0.6) this.isUp = true;
+    else if (this.isUp && pull < 0.25 && now - this.lastRepAt > REFRACTORY_MS) {
+      this.isUp = false;
+      this.finish(now);
+      return true;
+    }
+    return false;
+  }
+}
+
+/** Dobradiça de quadril (câmera lateral): o tronco inclina à frente a partir do quadril; 60° da vertical = amplitude 1. */
+export class HipHingeRep extends CycleDetector {
+  readonly focusJoints = [KP.LEFT_HIP, KP.RIGHT_HIP];
+  protected readonly enterAt = 0.55;
+  protected readonly exitAt = 0.25;
+  protected progressOf(frame: PoseFrame): number | null {
+    const s = bestSide(frame, [[KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER], [KP.LEFT_HIP, KP.RIGHT_HIP]]);
+    const sh = frame.keypoints[s === 'L' ? KP.LEFT_SHOULDER : KP.RIGHT_SHOULDER];
+    const hip = frame.keypoints[s === 'L' ? KP.LEFT_HIP : KP.RIGHT_HIP];
+    if (!visible(sh) || !visible(hip)) return null;
+    if (sh.y > hip.y) return null; // ombro abaixo do quadril: não é dobradiça em pé
+    const tilt = (Math.atan2(Math.abs(sh.x - hip.x), hip.y - sh.y) * 180) / Math.PI;
+    return tilt / 60;
+  }
+}
+
+/**
+ * Extensão de joelho deitado ou sentado (câmera lateral): a perna estende e volta a dobrar
+ * (dead bug, abdominal encolhe e estende). Vale a perna mais estendida: de lado as duas se sobrepõem.
+ */
+export class LegExtensionRep extends CycleDetector {
+  readonly focusJoints = [KP.LEFT_KNEE, KP.RIGHT_KNEE];
+  protected readonly enterAt = 0.6;
+  protected readonly exitAt = 0.25;
+  protected progressOf(frame: PoseFrame): number | null {
+    const k = frame.keypoints;
+    const legs = [[KP.LEFT_HIP, KP.LEFT_KNEE, KP.LEFT_ANKLE], [KP.RIGHT_HIP, KP.RIGHT_KNEE, KP.RIGHT_ANKLE]] as const;
+    let best: number | null = null;
+    for (const [h, kn, a] of legs) {
+      const hip = k[h]; const knee = k[kn]; const ank = k[a];
+      if (!visible(hip) || !visible(knee) || !visible(ank)) continue;
+      const angle = jointAngle(hip, knee, ank);
+      if (best === null || angle > best) best = angle;
+    }
+    if (best === null) return null;
+    return (best - 95) / (165 - 95);
+  }
+}
+
+/** Braços abertos em T (de frente): pulsos na altura dos ombros e cotovelos esticados. */
+export class ArmsOutHold implements HoldDetector {
+  readonly focusJoints = [KP.LEFT_WRIST, KP.RIGHT_WRIST];
+  liveAmplitude = 0;
+  reset(): void { this.liveAmplitude = 0; }
+  process(frame: PoseFrame): boolean {
+    const k = frame.keypoints;
+    const ls = k[KP.LEFT_SHOULDER]; const rs = k[KP.RIGHT_SHOULDER];
+    const le = k[KP.LEFT_ELBOW]; const re = k[KP.RIGHT_ELBOW];
+    const lw = k[KP.LEFT_WRIST]; const rw = k[KP.RIGHT_WRIST];
+    if (!visible(ls) || !visible(rs) || !visible(le) || !visible(re) || !visible(lw) || !visible(rw)) { this.liveAmplitude = 0; return false; }
+    const sw = Math.max(0.05, Math.abs(rs.x - ls.x));
+    // Em T os pulsos ficam ~3 larguras de ombro um do outro, na linha dos ombros.
+    const spread = Math.abs(rw.x - lw.x) / sw;
+    const level = Math.max(Math.abs(lw.y - ls.y), Math.abs(rw.y - rs.y)) / sw;
+    const straight = Math.min(jointAngle(ls, le, lw), jointAngle(rs, re, rw));
+    this.liveAmplitude = clamp01(Math.min((spread - 1.4) / 1, (0.6 - level) / 0.4, (straight - 120) / 40));
+    return spread > 2 && level < 0.45 && straight > 140;
+  }
+}
+
 export const DETECTORS: Record<string, () => RepDetector> = {
   trunkRotation: () => new TrunkRotationRep(),
   highKnee: () => new HighKneeRep(),
@@ -655,10 +802,23 @@ export const DETECTORS: Record<string, () => RepDetector> = {
   // Tríceps no banco e flexão inclinada: mesmo critério do cotovelo da flexão.
   dip: () => new PushupRep(),
   inclinePushup: () => new PushupRep(),
+  // Extras do Coach e biblioteca de referência (issue #20)
+  wallPushup: () => new PushupRep(),
+  row: () => new PushupRep(80),
+  curl: () => new PushupRep(60),
+  march: () => new HighKneeRep(),
+  shoulderCircle: () => new ArmsUpCycleRep(),
+  sideStep: () => new HipShiftRep(0.8, 0.3),
+  pullup: () => new PullupRep(),
+  scapularPull: () => new ScapularPullRep(),
+  hipHinge: () => new HipHingeRep(),
+  legExtension: () => new LegExtensionRep(),
 };
 
 export const HOLD_DETECTORS: Record<string, () => HoldDetector> = {
   plank: () => new PlankHold(),
   sidePlank: () => new PlankHold(1.2),
   wallSit: () => new WallSitHold(),
+  hang: () => new HangHold(),
+  armsOut: () => new ArmsOutHold(),
 };

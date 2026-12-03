@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOG as LEGACY } from '../../src/app/services/catalog.ts';
-import { CATALOG, cameraReady } from '../../src/app/coach/catalog.ts';
-import { DEFAULT_PROFILE, GOALS, LEVELS, generatePlan, eligible, duration, validPlan, validProfile, offsetDate, localDate, reschedule, advice, toWorkout } from '../../src/app/coach/model.ts';
+import { CATALOG, cameraReady, getExercise } from '../../src/app/coach/catalog.ts';
+import { DEFAULT_PROFILE, GOALS, LEVELS, PRESCRIPTION, generatePlan, eligible, duration, validPlan, validProfile, offsetDate, localDate, reschedule, advice, toWorkout, mainBlocksFor, patternOf, cycleWeek, prescribeSet } from '../../src/app/coach/model.ts';
 import { loadCoach, saveCoach, finishCoach, exportCoach, importCoach } from '../../src/app/coach/store.ts';
 import { setStorageAdapter } from '../../src/app/services/storage.ts';
 import { dayKey } from '../../src/app/services/format.ts';
@@ -46,15 +46,52 @@ test('malformed optional backup fields do not overwrite the local data', () => {
     assert.equal(exportCoach(), before);
 });
 
+test('prescription follows the research ranges: patterns, rest, weekly ramp and block count',()=>{
+  // 20 min, iniciante absoluto: 4 blocos principais, 2 séries nas semanas 1–2 e 3 a partir da 3ª, descanso 60 s.
+  const plan=generatePlan(base);
+  const sessions=plan.days.filter(d=>d.routine);
+  const first=sessions[0].routine;
+  const mainOf=r=>r.sets.filter(s=>!['rotacao-tronco','alongamento-lateral'].includes(s.exerciseId));
+  assert.equal(first.rest,PRESCRIPTION.beginner.rest);
+  assert.equal(mainOf(first).length,mainBlocksFor(20));
+  const patterns=mainOf(first).map(s=>patternOf(getExercise(s.exerciseId)));
+  for(const pattern of ['pernas','empurrar','core'])assert.ok(patterns.includes(pattern),pattern);
+  assert.equal(new Set(mainOf(first).map(s=>s.exerciseId)).size,mainOf(first).length);
+  assert.ok(mainOf(first).every(s=>s.series===2));
+  const week3=sessions.find(d=>cycleWeek(plan.days.indexOf(d))===2).routine;
+  assert.ok(mainOf(week3).every(s=>s.series===3));
+  // Rampa: a última semana usa o topo da faixa, a primeira o piso; o bloco de pernas cresce.
+  const legsAt=r=>mainOf(r).find(s=>patternOf(getExercise(s.exerciseId))==='pernas');
+  const last=sessions.at(-1).routine;
+  assert.ok(legsAt(first)&&legsAt(last));
+  assert.equal(legsAt(first).reps,PRESCRIPTION.beginner.reps.pernas[0]);
+  assert.equal(legsAt(last).reps,PRESCRIPTION.beginner.reps.pernas[1]);
+  // Segundos saem das reps e do ritmo: 8 × 2 s × 1,15 → 20 s; isométrico usa a faixa de sustentação.
+  assert.deepEqual(prescribeSet(getExercise('agachamento'),'beginner',0,2),{exerciseId:'agachamento',seconds:20,reps:8,series:2});
+  assert.deepEqual(prescribeSet(getExercise('prancha'),'intermediate',3,3),{exerciseId:'prancha',seconds:45,series:3});
+  assert.deepEqual(prescribeSet(getExercise('flexao'),'advanced',0,4),{exerciseId:'flexao',seconds:20,reps:8,series:4});
+  // Treinos A e B alternam a escolha dentro do padrão, sem repetir exercício na sessão.
+  const second=sessions[1].routine;
+  assert.notDeepEqual(mainOf(first).map(s=>s.exerciseId),mainOf(second).map(s=>s.exerciseId));
+  // Sessão curta corta séries antes do descanso; sessão longa mantém o descanso prescrito.
+  const short=generatePlan({...base,level:'advanced',minutes:10}).days.find(d=>d.routine).routine;
+  assert.ok(short.rest>=45&&duration(short)<=600);
+  const long=generatePlan({...base,level:'advanced',minutes:45}).days.find(d=>d.routine).routine;
+  assert.equal(long.rest,PRESCRIPTION.advanced.rest);
+  assert.ok(mainOf(long).every(s=>s.series===4));
+  assert.ok(mainOf(long).length>=5);
+});
+
 test('generated plan repeats series on main blocks and keeps the time budget',()=>{
   for(const level of ['beginner','basic','intermediate','advanced']){
-    const expected=level==='beginner'||level==='basic'?2:3;
-    const plan=generatePlan({...base,level});
+    const expected=PRESCRIPTION[level].series;
+    // Com 45 min as séries prescritas cabem inteiras; em sessões curtas o orçamento pode cortá-las.
+    const plan=generatePlan({...base,level,minutes:45});
     const routine=plan.days.find(d=>d.routine).routine;
     const main=routine.sets.filter(s=>!['rotacao-tronco','alongamento-lateral'].includes(s.exerciseId));
     assert.ok(main.length>0);
     assert.ok(main.every(s=>s.series===expected),level);
-    assert.ok(duration(routine)<=base.minutes*60);
+    assert.ok(duration(routine)<=45*60);
     const single={...routine,sets:routine.sets.map(s=>({...s,series:undefined}))};
     assert.ok(duration(routine)>duration(single));
   }

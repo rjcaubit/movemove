@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import { CATALOG,COACH_ANIMATIONS,getExercise,isReferenceExercise,cameraReady } from '../../src/app/coach/catalog.ts';
+import { CATALOG,COACH_ANIMATIONS,getExercise,isReferenceExercise,cameraReady,CAMERA_SUPPORT } from '../../src/app/coach/catalog.ts';
 import { FIG, GUIDE_PROPS, LIBRARY_GUIDE_ANIMATIONS } from '../../src/shared/figurePoses.ts';
 import { DEFAULT_PROFILE,generatePlan,duration,validPlan,eligible,toWorkout,isLowImpact } from '../../src/app/coach/model.ts';
 import { proposeAdaptation } from '../../src/app/coach/adaptive.ts';
@@ -27,15 +27,17 @@ test('catalog uses unique IDs and registered demos have valid coordinates', () =
     }
 });
 
-test('new library exercises have a category and support manual practice only', () => {
+test('new library exercises have a category, stay out of plans and only get a camera through the support map', () => {
     const referenceExercises = CATALOG.filter(exercise => isReferenceExercise(exercise.id));
     assert.equal(referenceExercises.filter(exercise => exercise.nivel === 'intermediario').length, 56);
     assert.equal(referenceExercises.filter(exercise => ['avancado', 'especialista'].includes(exercise.nivel)).length, 60);
     for (const exercise of referenceExercises) {
         assert.equal(getExercise(exercise.id), exercise);
         assert.ok(exercise.instrucao && exercise.categorias.length > 0, exercise.id);
-        assert.ok(exercise.practiceOnly && !cameraReady(exercise.id), exercise.id);
+        assert.ok(exercise.practiceOnly, exercise.id);
+        assert.equal(cameraReady(exercise.id), exercise.id in CAMERA_SUPPORT, exercise.id);
     }
+    assert.ok(referenceExercises.filter(exercise => cameraReady(exercise.id)).length >= 60);
     assert.equal(isLowImpact('afundo-com-salto'), false);
     assert.equal(isLowImpact('afundo-reverso'), true);
 });
@@ -103,7 +105,7 @@ test('loaded and floor demos preserve bench, wrist and foot support', () => {
     assert.ok(bridge.near[1].every(point => point.y <= FIG.GROUND));
     assert.equal(bridge.head.y + FIG.HEAD_R, FIG.GROUND);
 });
-test('manual-only catalog and equipment filters',()=>{assert.equal(cameraReady('barra-fixa'),false);assert.equal(cameraReady('agachamento'),true);assert.ok(eligible(profile).some(e=>e.id==='flexao-parede'));assert.ok(!eligible({...profile,equipment:[]}).some(e=>e.id==='flexao-parede'));assert.ok(!eligible(profile).some(e=>e.id==='barra-fixa'));assert.throws(()=>toWorkout({id:'x',title:'x',rest:30,sets:[{exerciseId:'barra-fixa',seconds:20}]},profile));});
+test('manual-only catalog and equipment filters',()=>{assert.equal(cameraReady('barra-fixa'),true);assert.equal(cameraReady('postura-arvore'),false);assert.equal(cameraReady('agachamento'),true);assert.ok(eligible(profile).some(e=>e.id==='flexao-parede'));assert.ok(!eligible({...profile,equipment:[]}).some(e=>e.id==='flexao-parede'));assert.ok(!eligible(profile).some(e=>e.id==='barra-fixa'));assert.throws(()=>toWorkout({id:'x',title:'x',rest:30,sets:[{exerciseId:'postura-arvore',seconds:20}]},profile));});
 test('school relations and presets refer to existing exercises',()=>{for(const p of availablePresets())for(const s of p.sets)assert.ok(getExercise(s.exerciseId));assert.ok(relations('barra-fixa').some(x=>x.exercises.some(e=>e.id==='barra-escapular')));});
 test('poor visibility and coordinates outside frame are inconclusive',()=>{const keypoints=Array.from({length:33},()=>({x:.5,y:.5,visibility:.9}));const f={keypoints,confidence:.9,timestamp:0};assert.equal(assessFrame(f,[11,12,13,14]).usable,true);keypoints[11].visibility=.1;keypoints[12].x=2;assert.equal(assessFrame(f,[11,12,13,14]).usable,false);assert.equal(assessFrame(f,[]).coverage,0);});
 test('adaptive proposals never edit past, require evidence and fit duration',()=>{const p=generatePlan(profile);const [a,b]=p.days.filter(d=>d.routine);a.result=result(a);a.status='completed';assert.deepEqual(proposeAdaptation(p,a),[]);b.result=result(b);b.status='completed';assert.deepEqual(proposeAdaptation(p,b),[]);for(const day of [a,b])day.result.blocks=day.routine.sets.map(set=>({exerciseId:set.exerciseId,reps:100,seconds:0,completed:true}));const snapshot=JSON.stringify(a);const proposals=proposeAdaptation(p,b);assert.ok(proposals.length>0);assert.ok(proposals.every(x=>p.days.find(d=>d.id===x.dayId).date>b.date&&duration(x.routine)<=profile.minutes*60));assert.equal(JSON.stringify(a),snapshot);for(const proposal of proposals){const original=p.days.find(day=>day.id===proposal.dayId).routine;assert.equal(duration(original),duration(proposal.routine));assert.equal(proposal.routine.sets.filter((set,index)=>set.reps!==original.sets[index].reps).length,1);}b.result.pain=true;assert.deepEqual(proposeAdaptation(p,b),[]);});

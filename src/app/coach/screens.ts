@@ -11,7 +11,7 @@ import { avatar } from './avatar.ts';
 import { relations, breathing, availablePresets, progressionLinks } from './school.ts';
 import { dayKey, fmtClock } from '../services/format.ts';
 import { addHistory, listHistory, clearCoachHistory } from '../services/history.ts';
-import { GOALS, LEVELS, DEFAULT_PROFILE, MAX_SERIES, generatePlan, duration, setSeries, localDate, reschedule, advice, isLowImpact, validRoutine, validPlan, eligible, type Profile, type Routine, type Day, type Result } from './model.ts';
+import { GOALS, LEVELS, DEFAULT_PROFILE, MAX_SERIES, EFFORT_CUE, generatePlan, duration, setSeries, localDate, reschedule, advice, isLowImpact, validRoutine, validPlan, eligible, type Profile, type Routine, type Day, type Result } from './model.ts';
 import { countBeep, goBeep, doneBeep } from './beeps.ts';
 import { loadCoach, saveCoach, finishCoach, exportCoach, importCoach, activatePlan, applyProposals } from './store.ts';
 const button = (label: string, fn: () => void, primary = false) => h('button', { class: `btn ${primary ? 'btn-primary' : 'btn-secondary'} coach-btn`, on: { click: fn } }, label);
@@ -805,7 +805,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 h('h2', { class: 'coach-stage-name' }, rest ? (seriesPause ? 'Pausa' : 'Descanso') : exercise.nome,
                     !rest && seriesText ? h('span', { class: 'coach-stage-target' }, seriesText) : null,
                     !rest && set.reps ? h('span', { class: 'coach-stage-target' }, 'meta ' + set.reps + ' reps') : null),
-                rest ? null : h('p', { class: 'coach-stage-instruction' }, exercise.instrucao),
+                rest ? null : h('p', { class: 'coach-stage-instruction' }, exercise.instrucao + (set.reps && totalSeries > 1 ? ' ' + EFFORT_CUE : '')),
                 camera && cameraEnabled && !camera.available ? camera.host : null,
                 h('div', { class: 'coach-stage-readout' },
                     h('div', { class: 'coach-stage-count' }, count, h('small', null, rest ? 'descanso' : 'tempo do bloco')),
@@ -834,7 +834,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 movement = h('section', { class: 'card coach-workout-movement' },
                     h('div', { class: 'coach-workout-card-title' }, coachIcon('library'), h('h3', null, figure ? 'Demonstração' : 'Como executar'),
                         set.reps ? h('span', { class: 'coach-detail-tag' }, 'Meta: ' + set.reps + ' reps') : null),
-                    figure?.el, text(exercise.instrucao), camera?.toggle, camera?.host);
+                    figure?.el, text(exercise.instrucao + (set.reps && totalSeries > 1 ? ' ' + EFFORT_CUE : '')), camera?.toggle, camera?.host);
             }
             body.append(hero, h('div', { class: 'coach-workout-grid' }, timerCard, movement), exit, actions);
         }

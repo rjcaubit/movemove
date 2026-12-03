@@ -62,8 +62,92 @@ export interface Plan {
 export const DEFAULT_PROFILE: Profile = { goal: 'fitness', level: 'beginner', weekdays: [1, 3, 5], minutes: 20, equipment: ['nenhum'], lowImpact: true, excluded: [], start: dayKey(Date.now()) };
 const HIGH_IMPACT = new Set(['saltito-lateral', 'polichinelo', 'burpee', 'agachamento-salto', 'patinador', 'chute-gluteo']);
 const ADVANCED = new Set(['burpee', 'agachamento-salto', 'patinador', 'triceps-cadeira', 'elevacao-pernas', 'escalador', 'prancha-lateral', 'flexao']);
-// Conservative starter rules, NOT clinically validated. No automatic increase.
-const TIMING = { beginner: { work: 20, rest: 45 }, basic: { work: 25, rest: 40 }, intermediate: { work: 35, rest: 35 }, advanced: { work: 40, rest: 35 } };
+/**
+ * Prescrição por nível (issue #21). Regras de programa derivadas de docs/coach/PESQUISA-SERIES.md
+ * (Fitloop, Calisthenics Family, r/bwf RR, ACSM 2009, Schoenfeld 2017, Grgic 2017, Singer 2024).
+ * NÃO é validação clínica: são faixas conservadoras para adultos sem restrição, com aviso no app.
+ */
+export type Pattern = 'empurrar' | 'puxar' | 'pernas' | 'quadril' | 'core' | 'condicionamento' | 'mobilidade';
+export const PATTERN: Record<string, Pattern> = {
+    'flexao': 'empurrar', 'flexao-inclinada': 'empurrar', 'flexao-parede': 'empurrar', 'triceps-cadeira': 'empurrar', 'elevacao-lateral': 'empurrar',
+    'barra-sustentacao': 'puxar', 'barra-escapular': 'puxar', 'barra-fixa': 'puxar', 'remada-elastico': 'puxar',
+    'meio-agachamento': 'pernas', 'agachamento': 'pernas', 'agachamento-sumo': 'pernas', 'afundo': 'pernas', 'afundo-lateral': 'pernas',
+    'agachamento-salto': 'pernas', 'cadeira-isometrica': 'pernas', 'panturrilha': 'pernas', 'passada-bracos': 'pernas',
+    'ponte': 'quadril', 'super-homem': 'quadril',
+    'prancha': 'core', 'prancha-lateral': 'core', 'abdominal': 'core', 'elevacao-pernas': 'core', 'dead-bug': 'core', 'torcao-joelho': 'core',
+    'joelho-alto': 'condicionamento', 'cotovelo-joelho': 'condicionamento', 'chute-cruzado': 'condicionamento', 'saltito-lateral': 'condicionamento',
+    'polichinelo': 'condicionamento', 'burpee': 'condicionamento', 'patinador': 'condicionamento', 'chute-gluteo': 'condicionamento',
+    'escalador': 'condicionamento', 'marcha-controlada': 'condicionamento',
+    'rotacao-tronco': 'mobilidade', 'alongamento-lateral': 'mobilidade', 'mobilidade-ombros': 'mobilidade', 'mobilidade-punhos': 'mobilidade', 'mobilidade-tornozelo': 'mobilidade',
+};
+export const patternOf = (e: Exercise): Pattern => PATTERN[e.id] ?? (e.objetivo.includes('alongar') ? 'mobilidade' : e.grupo.includes('bracos') ? 'empurrar' : e.grupo.includes('pernas') ? 'pernas' : e.grupo.includes('core') ? 'core' : 'condicionamento');
+export interface Prescription {
+    /** Séries por bloco principal no início do ciclo. */
+    series: number;
+    /** A partir desta semana do ciclo (0 = primeira), passa a este número de séries. */
+    seriesFrom?: { week: number; series: number };
+    /** Descanso entre séries e entre exercícios, em segundos. */
+    rest: number;
+    /** Faixa de repetições [piso, topo] por padrão; a rampa semanal vai do piso ao topo em 4 semanas. */
+    reps: Record<Pattern, [number, number]>;
+    /** Faixa em segundos para isométricos. */
+    hold: [number, number];
+}
+export const PRESCRIPTION: Record<CoachLevel, Prescription> = {
+    beginner:     { series: 2, seriesFrom: { week: 2, series: 3 }, rest: 60, hold: [15, 20], reps: { empurrar: [6, 10], puxar: [5, 8], pernas: [8, 12], quadril: [10, 15], core: [8, 12], condicionamento: [10, 15], mobilidade: [6, 10] } },
+    basic:        { series: 3, rest: 75, hold: [20, 30], reps: { empurrar: [6, 10], puxar: [5, 8], pernas: [10, 15], quadril: [12, 15], core: [10, 15], condicionamento: [12, 20], mobilidade: [8, 10] } },
+    intermediate: { series: 3, rest: 75, hold: [30, 45], reps: { empurrar: [8, 12], puxar: [6, 10], pernas: [12, 20], quadril: [15, 20], core: [12, 20], condicionamento: [15, 20], mobilidade: [8, 12] } },
+    advanced:     { series: 4, rest: 90, hold: [45, 60], reps: { empurrar: [8, 12], puxar: [6, 10], pernas: [12, 20], quadril: [15, 20], core: [15, 20], condicionamento: [15, 25], mobilidade: [8, 12] } },
+};
+/** Ordem de padrões em cada sessão por objetivo; padrões sem exercício disponível (ex.: puxar sem barra) são pulados. */
+const SESSION: Record<CoachGoal, Pattern[]> = {
+    strength: ['pernas', 'empurrar', 'core', 'quadril', 'puxar', 'condicionamento', 'pernas', 'empurrar'],
+    skills:   ['empurrar', 'pernas', 'core', 'puxar', 'quadril', 'condicionamento', 'empurrar', 'core'],
+    core:     ['core', 'pernas', 'empurrar', 'quadril', 'core', 'condicionamento', 'puxar', 'core'],
+    fitness:  ['pernas', 'empurrar', 'condicionamento', 'core', 'quadril', 'condicionamento', 'puxar', 'pernas'],
+    weight:   ['pernas', 'condicionamento', 'empurrar', 'core', 'condicionamento', 'quadril', 'puxar', 'pernas'],
+    mobility: ['mobilidade', 'pernas', 'core', 'quadril', 'mobilidade', 'empurrar', 'mobilidade', 'core'],
+};
+/**
+ * Ordem de preferência dentro de cada padrão: `easy` para quem começa (variação mais acessível primeiro),
+ * `hard` para intermediário/avançado. O treino A usa a 1ª opção disponível e o B a 2ª.
+ */
+const PREFERENCE: Record<Pattern, { easy: string[]; hard: string[] }> = {
+    empurrar: { easy: ['flexao-parede', 'flexao-inclinada', 'elevacao-lateral', 'triceps-cadeira', 'flexao'], hard: ['flexao', 'triceps-cadeira', 'flexao-inclinada', 'flexao-parede', 'elevacao-lateral'] },
+    puxar: { easy: ['barra-sustentacao', 'barra-escapular', 'remada-elastico', 'barra-fixa'], hard: ['barra-fixa', 'remada-elastico', 'barra-escapular', 'barra-sustentacao'] },
+    pernas: { easy: ['meio-agachamento', 'agachamento', 'agachamento-sumo', 'panturrilha', 'afundo', 'passada-bracos', 'afundo-lateral', 'cadeira-isometrica', 'agachamento-salto'], hard: ['afundo', 'agachamento-sumo', 'agachamento-salto', 'afundo-lateral', 'agachamento', 'passada-bracos', 'cadeira-isometrica', 'panturrilha', 'meio-agachamento'] },
+    quadril: { easy: ['ponte', 'super-homem'], hard: ['ponte', 'super-homem'] },
+    core: { easy: ['dead-bug', 'abdominal', 'prancha', 'torcao-joelho', 'elevacao-pernas', 'prancha-lateral'], hard: ['prancha', 'elevacao-pernas', 'prancha-lateral', 'abdominal', 'dead-bug', 'torcao-joelho'] },
+    condicionamento: { easy: ['marcha-controlada', 'joelho-alto', 'cotovelo-joelho', 'chute-cruzado', 'chute-gluteo', 'saltito-lateral', 'patinador', 'polichinelo', 'escalador', 'burpee'], hard: ['burpee', 'polichinelo', 'escalador', 'patinador', 'saltito-lateral', 'joelho-alto', 'chute-gluteo', 'cotovelo-joelho', 'chute-cruzado', 'marcha-controlada'] },
+    mobilidade: { easy: ['rotacao-tronco', 'alongamento-lateral', 'mobilidade-ombros', 'mobilidade-tornozelo', 'mobilidade-punhos'], hard: ['rotacao-tronco', 'alongamento-lateral', 'mobilidade-ombros', 'mobilidade-tornozelo', 'mobilidade-punhos'] },
+};
+const preferenceRank = (e: Exercise, level: CoachLevel): number => {
+    const list = PREFERENCE[patternOf(e)][level === 'beginner' || level === 'basic' ? 'easy' : 'hard'];
+    const index = list.indexOf(e.id);
+    return index === -1 ? list.length : index;
+};
+/** Exercícios principais por sessão conforme os minutos (3 a 6 nas referências; menos em sessões curtas). */
+export const mainBlocksFor = (minutes: number): number => minutes <= 10 ? 2 : minutes <= 15 ? 3 : minutes <= 20 ? 4 : minutes <= 30 ? 5 : minutes <= 40 ? 6 : 7;
+/** Semana do ciclo (0–3) usada na rampa: a 5ª semana parcial mantém o topo. */
+export const cycleWeek = (dayIndex: number): number => Math.min(3, Math.floor(dayIndex / 7));
+const ramp = ([floor, top]: [number, number], week: number): number => floor + Math.round((top - floor) * week / 3);
+export function seriesAt(level: CoachLevel, week: number): number { const rx = PRESCRIPTION[level]; return rx.seriesFrom && week >= rx.seriesFrom.week ? rx.seriesFrom.series : rx.series; }
+/** Segundos de bloco para `reps` no ritmo do exercício, com 15 % de folga, em múltiplos de 5. */
+const secondsFor = (e: Exercise, reps: number): number => Math.min(180, Math.max(5, Math.ceil(reps * e.ritmoMs / 1000 * 1.15 / 5) * 5));
+/** Bloco principal prescrito: reps pela faixa do padrão (ou segundos, se isométrico) na semana do ciclo. */
+export function prescribeSet(e: Exercise, level: CoachLevel, week = 0, series = 1): SetSpec {
+    const rx = PRESCRIPTION[level];
+    const extra = series > 1 ? { series } : {};
+    if (e.tipo === 'tempo') return { exerciseId: e.id, seconds: Math.min(180, Math.max(5, ramp(rx.hold, week))), ...extra };
+    const reps = Math.min(100, Math.max(1, ramp(rx.reps[patternOf(e)], week)));
+    return { exerciseId: e.id, seconds: secondsFor(e, reps), reps, ...extra };
+}
+/** Aquecimento e volta à calma: um bloco cada, por tempo, com reps leves pelo ritmo. */
+const easySet = (e: Exercise, seconds: number): SetSpec => ({ exerciseId: e.id, seconds, ...(e.tipo === 'reps' ? { reps: Math.max(1, Math.floor(seconds * 1000 / e.ritmoMs * 0.7)) } : {}) });
+const warmFor = (pool: Exercise[]) => pool.find(e => e.id === 'rotacao-tronco') ?? pool.find(e => e.objetivo.includes('aquecer'));
+const coolFor = (pool: Exercise[]) => pool.find(e => e.id === 'alongamento-lateral') ?? pool.find(e => e.objetivo.includes('alongar'));
+/** Frase de esforço mostrada nos blocos principais por repetições (RIR 1–2 nas referências). */
+export const EFFORT_CUE = 'Pare 1 ou 2 repetições antes do limite.';
 export const isLowImpact = (id: string) => !HIGH_IMPACT.has(id) && !getExercise(id)?.salto;
 export function localDate(s: string): Date { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); }
 export function validDate(s: unknown): s is string { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && dayKey(localDate(s).getTime()) === s; }
@@ -76,13 +160,60 @@ export function eligible(p: Profile, includeManual=true): Exercise[] { return CA
 /** Duração total em segundos: cada bloco soma suas séries e as pausas entre elas; entre blocos entra o descanso da rotina. */
 export function duration(r: Routine): number { return r.sets.reduce((n, s) => n + blockDuration(s, r.rest), 0) + Math.max(0, r.sets.length - 1) * r.rest; }
 export function blockDuration(s: SetSpec, rest: number): number { const n = setSeries(s); return s.seconds * n + (n - 1) * rest; }
-/** Séries por bloco principal no plano gerado: quem está começando faz 2; intermediário e avançado, 3. */
-export function seriesFor(level: CoachLevel): number { return level === 'beginner' || level === 'basic' ? 2 : 3; }
-function orderedPool(pool: Exercise[], p: Profile, index: number): Exercise[] {
+/** Séries por bloco principal no início do ciclo (compatibilidade; a rampa semanal está em `seriesAt`). */
+export function seriesFor(level: CoachLevel): number { return PRESCRIPTION[level].series; }
+function orderedPool(pool: Exercise[], p: Profile): Exercise[] {
     const target = p.goal === 'mobility' ? 'alongar' : p.goal === 'fitness' || p.goal === 'weight' ? 'cardio' : 'forca';
-    const group = p.goal === 'core' ? 'core' : index % 2 === 0 ? 'pernas' : 'bracos';
-    const score = (e: Exercise) => Number(e.objetivo.includes(target)) * 4 + Number((p.secondaryGoals??[]).some(g=>e.objetivo.includes(g==='mobility'?'alongar':g==='fitness'||g==='weight'?'cardio':'forca'))) * 2 + Number(e.grupo.includes(group)) * 2 + Number(e.grupo.includes('corpo'));
+    const score = (e: Exercise) => Number(e.objetivo.includes(target)) * 4 + Number((p.secondaryGoals??[]).some(g=>e.objetivo.includes(g==='mobility'?'alongar':g==='fitness'||g==='weight'?'cardio':'forca'))) * 2;
     return [...pool].sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
+}
+/**
+ * Escolhe os exercícios principais da sessão seguindo a ordem de padrões do objetivo. Dentro de cada
+ * padrão, o treino A usa a primeira opção e o B a segunda (quando existe), sem repetir exercício na sessão.
+ */
+function pickMain(choices: Exercise[], p: Profile, routineIndex: number, count: number): Exercise[] {
+    const sequence = SESSION[p.goal];
+    const picked: Exercise[] = [];
+    const used = new Set<string>();
+    for (let k = 0; k < sequence.length * 2 && picked.length < count; k++) {
+        const candidates = choices.filter(e => patternOf(e) === sequence[k % sequence.length] && !used.has(e.id))
+            .sort((a, b) => preferenceRank(a, p.level) - preferenceRank(b, p.level));
+        if (!candidates.length) continue;
+        // O treino B só troca de exercício quando a 2ª opção ainda é uma variação principal (não um acessório do fim da lista).
+        const alternative = candidates[1];
+        const e = routineIndex === 1 && alternative && preferenceRank(alternative, p.level) < 4 ? alternative : candidates[0];
+        picked.push(e); used.add(e.id);
+    }
+    for (const e of choices) { if (picked.length >= count) break; if (!used.has(e.id)) { picked.push(e); used.add(e.id); } }
+    return picked;
+}
+/**
+ * Encaixa a sessão no tempo. Ordem de corte (referências: cortar a última série antes do descanso):
+ * menos exercícios até 3 → menos séries → menos exercícios → descanso menor → sem volta à calma → sem aquecimento.
+ */
+function fitBudget(main: Exercise[], p: Profile, week: number, warm: Exercise | undefined, cool: Exercise | undefined): { sets: SetSpec[]; rest: number } {
+    const rx = PRESCRIPTION[p.level];
+    const budget = p.minutes * 60;
+    const fullSeries = seriesAt(p.level, week);
+    const warmSeconds = p.minutes < 20 ? 30 : 45;
+    const build = (n: number, series: number, rest: number, withWarm: boolean, withCool: boolean) => {
+        const sets: SetSpec[] = [];
+        if (withWarm && warm) sets.push(easySet(warm, warmSeconds));
+        for (const e of main.slice(0, n)) sets.push(prescribeSet(e, p.level, week, series));
+        if (withCool && cool) sets.push(easySet(cool, 30));
+        return { sets, rest };
+    };
+    const fits = (r: { sets: SetSpec[]; rest: number }) => r.sets.length > 0 && duration({ id: 'x', title: 'x', ...r }) <= budget;
+    const floor = Math.min(3, main.length);
+    const attempts: Array<[number, number, number, boolean, boolean]> = [];
+    for (const rest of [rx.rest, 45, 30]) for (const [withWarm, withCool] of [[true, true], [true, false], [false, false]] as const) {
+        for (let n = main.length; n >= floor; n--) attempts.push([n, fullSeries, rest, withWarm, withCool]);
+        for (let series = fullSeries - 1; series >= 1; series--) for (let n = floor; n >= 1; n--) attempts.push([n, series, rest, withWarm, withCool]);
+        for (let n = floor - 1; n >= 1; n--) attempts.push([n, fullSeries, rest, withWarm, withCool]);
+    }
+    for (const [n, series, rest, withWarm, withCool] of attempts) { const r = build(n, series, rest, withWarm, withCool); if (fits(r)) return r; }
+    const single = main[0] ?? warm ?? cool;
+    return { sets: single ? [{ ...prescribeSet(single, p.level, 0, 1), seconds: Math.min(budget, prescribeSet(single, p.level, 0, 1).seconds) }] : [], rest: 30 };
 }
 export function generatePlan(p: Profile): Plan {
     if (!validProfile(p))
@@ -93,7 +224,10 @@ export function generatePlan(p: Profile): Plan {
     const days: Day[] = [];
     let trainingIndex = 0;
     let previousRoutine: Routine | undefined;
-    const timing = TIMING[p.level];
+    const sorted = orderedPool(pool, p);
+    const warm = warmFor(pool);
+    const cool = coolFor(pool);
+    const main = sorted.filter(e => e.id !== warm?.id && e.id !== cool?.id);
     for (let i = 0; i < 30; i++) {
         const date = offsetDate(p.start, i);
         const id = `day-${i + 1}`;
@@ -102,45 +236,23 @@ export function generatePlan(p: Profile): Plan {
             previousRoutine = undefined;
             continue;
         }
-        const sorted = orderedPool(pool, p, trainingIndex);
-        const focus=p.split==='upper-lower'?(trainingIndex%2===0?'bracos':'pernas'):null;
-        const sets: SetSpec[] = [];
-        const r: Routine = { id: `routine-${trainingIndex % 2}`, title: p.goal === 'mobility' ? 'Mobilidade' : `Treino ${trainingIndex % 2 === 0 ? 'A' : 'B'}`, rest: timing.rest, sets };
-        const warm = pool.find(e => e.id === 'rotacao-tronco') ?? pool.find(e => e.objetivo.includes('aquecer'));
-        const cool = pool.find(e => e.id === 'alongamento-lateral') ?? pool.find(e => e.objetivo.includes('alongar'));
-        const spec = (e: Exercise, seconds: number, series = 1): SetSpec => ({ exerciseId: e.id, seconds, ...(e.tipo === 'reps' ? { reps: Math.max(1, Math.floor(seconds * 1000 / e.ritmoMs * 0.7)) } : {}), ...(series > 1 ? { series } : {}) });
-        const series = seriesFor(p.level);
-        if (warm)
-            sets.push(spec(warm, 30));
-        const main = sorted.filter(e => e.id !== warm?.id && e.id !== cool?.id);
+        const routineIndex = trainingIndex % 2;
+        const focus = p.split === 'upper-lower' ? (routineIndex === 0 ? 'bracos' : 'pernas') : null;
         const focused = focus ? main.filter(e => isFocused(e, focus)) : [];
+        const r: Routine = { id: `routine-${routineIndex}`, title: p.goal === 'mobility' ? 'Mobilidade' : `Treino ${routineIndex === 0 ? 'A' : 'B'}`, rest: PRESCRIPTION[p.level].rest, sets: [] };
         if (focus && focused.length) r.focus = focus;
+        // Dias seguidos só com foco alternado (superior/inferior); do contrário, entra descanso.
         if (!recoveryAllows(previousRoutine, r)) {
             days.push({ id, date, status: 'rest' });
             previousRoutine = undefined;
             continue;
         }
         const choices = focused.length ? focused : main.length ? main : sorted;
-        const cap = Math.min(12, Math.max(1, Math.floor((p.minutes * 60 - 60) / ((timing.work + timing.rest) * series))));
-        // Alternate movement groups where possible, avoiding repeated consecutive sets.
-        const used = new Set<string>();
-        const preferredGroups = ['pernas', 'bracos', 'core', 'corpo'];
-        for (let n = 0; n < cap; n++) {
-            const group = preferredGroups[(n + trainingIndex) % 4];
-            if (used.size === choices.length)
-                used.clear();
-            const e = choices.find(x => !used.has(x.id) && x.grupo.some(g => g === group)) ?? choices.find(x => !used.has(x.id)) ?? choices[0];
-            const next = spec(e, timing.work, series);
-            const reserve = cool ? 30 + r.rest : 0;
-            if (duration(r) + blockDuration(next, r.rest) + (sets.length ? r.rest : 0) + reserve > p.minutes * 60)
-                break;
-            sets.push(next);
-            used.add(e.id);
-        }
-        if (cool && duration(r) + 30 + (sets.length ? r.rest : 0) <= p.minutes * 60)
-            sets.push(spec(cool, 30));
-        if (!sets.length)
-            sets.push(spec(sorted[0], timing.work));
+        const week = cycleWeek(i);
+        const picked = pickMain(choices, p, routineIndex, mainBlocksFor(p.minutes));
+        const fitted = fitBudget(picked, p, week, warm, cool);
+        r.sets = fitted.sets;
+        r.rest = fitted.rest;
         days.push({ id, date, routine: r, status: 'planned' });
         previousRoutine = r;
         trainingIndex++;
@@ -162,8 +274,8 @@ function hasValidFocus(routine: Routine, profile: Profile): boolean {
     if (!routine.focus) return true;
     if (profile.split !== 'upper-lower') return false;
     const pool = eligible(profile);
-    const warm = pool.find(e => e.id === 'rotacao-tronco') ?? pool.find(e => e.objetivo.includes('aquecer'));
-    const cool = pool.find(e => e.id === 'alongamento-lateral') ?? pool.find(e => e.objetivo.includes('alongar'));
+    const warm = warmFor(pool);
+    const cool = coolFor(pool);
     const work = routine.sets.filter(s => s.exerciseId !== warm?.id && s.exerciseId !== cool?.id);
     const focus = routine.focus;
     return work.length > 0 && work.every(s => isFocused(getExercise(s.exerciseId)!, focus));

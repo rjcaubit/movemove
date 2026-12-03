@@ -85,11 +85,16 @@ test('Coach: demonstração 2D, controles e favoritos', async ({page})=>{
  await expect(page.getByRole('button',{name:'Remover favorito'})).toBeVisible();
 });
 
-test('Coach: novos exercícios manuais não tentam abrir câmera',async({page})=>{
+test('Coach: exercícios sem detector não tentam abrir câmera; extras com detector oferecem a câmera',async({page})=>{
  await page.goto('/app/#/coach/exercicios');
- await page.getByRole('button',{name:/^Barra fixa .*Manual$/}).click();
+ await page.getByRole('combobox', { name: 'Nível do exercício' }).selectOption('intermediario');
+ await page.getByRole('button',{name:/^Postura da árvore .*Manual$/}).click();
  await expect(page.getByText('Detecção ainda não disponível para este exercício.')).toBeVisible();
  await expect(page.getByRole('button',{name:'Praticar com câmera'})).toHaveCount(0);
+ await page.goto('/app/#/coach/exercicios');
+ await page.getByRole('button',{name:/^Barra fixa .*Câmera opcional$/}).click();
+ await expect(page.getByText('Câmera frontal. A detecção é estimativa.')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Praticar com câmera'})).toBeVisible();
 });
 
 test('Coach: combina nível, categoria e equipamento e abre a prática manual', async ({ page }) => {

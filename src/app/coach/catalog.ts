@@ -96,6 +96,60 @@ const EXTRA:CoachExercise[]=[
  extra('remada-elastico','Remada com elástico',['bracos','core'],['forca'],'elastico','coachBand','Use ancoragem adequada e puxe o elástico com controle, mantendo os ombros confortáveis.','reps',1,true),
  extra('mobilidade-tornozelo','Elevação controlada dos calcanhares',['pernas'],['alongar','aquecer'],'nenhum','coachAnkle','Eleve e baixe os calcanhares em amplitude confortável; use apoio estável se necessário.','reps',0,true)
 ];
+
+/**
+ * Exercícios que nascem manuais (extras e biblioteca) mas têm um detector cujo sinal é o
+ * movimento principal: ganham câmera opcional. Só entram aqui quando o que o detector mede
+ * é o que o exercício faz — o resto segue manual. Validação real: `#/coach/lab` (issue #20).
+ * `camera` lateral = de perfil (no chão ou em pé); o enquadramento usa o checador de chão.
+ */
+interface CameraSupport { detector: string; camera: Exercise['camera'] }
+const front = (detector: string): CameraSupport => ({ detector, camera: 'frente' });
+const side = (detector: string): CameraSupport => ({ detector, camera: 'lateral' });
+export const CAMERA_SUPPORT: Record<string, CameraSupport> = {
+    // Extras do Coach
+    'flexao-parede': side('wallPushup'), 'marcha-controlada': front('march'), 'mobilidade-ombros': front('shoulderCircle'),
+    'mobilidade-punhos': front('armsOut'), 'dead-bug': side('legExtension'), 'barra-sustentacao': front('hang'),
+    'barra-escapular': front('scapularPull'), 'barra-fixa': front('pullup'), 'remada-elastico': side('row'),
+    'mobilidade-tornozelo': front('calfRaise'),
+    // Biblioteca — agachamentos e afundos (queda do quadril, de frente)
+    'agachamento-frontal-halteres': front('squat'), 'agachamento-elevacao-frontal': front('squat'), 'agachamento-alcance': front('squat'),
+    'agachamento-chute': front('squat'), 'agachamento-torcao': front('squat'), 'agachamento-parcial': front('squatCycle'),
+    'agachamento-queda': front('jumpSquat'), 'agachamento-base-dividida': front('lunge'), 'afundo-reverso': front('lunge'),
+    'agachamento-bulgaro': front('lunge'), 'afundo-cruzado': front('lunge'), 'afundo-com-salto': front('lunge'),
+    'alcance-afundo-dinamico': front('lunge'), 'afundo-reverso-joelhada': front('lunge'), 'balanco-afundo': front('lunge'),
+    // Biblioteca — deslocamento lateral do quadril (de frente)
+    'afundo-lateral-toque': front('lateralLunge'), 'passo-afundo': front('lateralLunge'), 'deslocamento-lateral-rapido': front('sideStep'),
+    'passo-palmas': front('sideStep'), 'passo-rosca': front('sideStep'), 'passo-soco': front('sideStep'), 'passo-empurrao': front('sideStep'),
+    // Biblioteca — joelhos, chutes e saltos (de frente)
+    'corrida-joelho-alto': front('highKnee'), 'joelho-alto-abdominal': front('highKnee'), 'marcha-corte-diagonal': front('march'),
+    'toque-cruzado-pe': front('crossKick'), 'chute-toque-ponta': front('crossKick'), 'saltitos-panturrilha': front('calfRaise'),
+    'polichinelo-frontal': front('jumpingJack'),
+    // Biblioteca — braços de frente (pulsos em relação aos ombros)
+    'elevacao-frontal': front('lateralRaise'), 'remada-alta': front('lateralRaise'), 'push-press': front('armsUp'),
+    'desenvolvimento-arnold': front('armsUp'),
+    // Biblioteca — tronco de frente
+    'inclinacao-lateral-sentada': front('lateralLean'), 'torcao-russa': front('trunkRotation'),
+    // Biblioteca — barra (de frente)
+    'barra-supinada-negativa': front('pullup'), 'barra-supinada': front('pullup'),
+    // Biblioteca — cotovelo de perfil (flexões, supinos, mergulho, remadas, roscas)
+    'flexao-declinada': side('pushup'), 'flexao-diamante': side('pushup'), 'flexao-lateral': side('pushup'),
+    'flexao-pseudo-planche': side('pushup'), 'flexao-triceps-testa': side('pushup'), 'supino-halteres': side('pushup'),
+    'supino-chao-explosivo': side('pushup'), 'supino-diamante': side('pushup'), 'supino-tate': side('pushup'),
+    'mergulho-paralelas': side('dip'), 'remada-pendlay': side('row'), 'remada-curvada': side('row'), 'remada-pegada-inversa': side('row'),
+    'rosca-arrastada': side('curl'), 'rosca-com-rotacao': side('curl'), 'rosca-zottman': side('curl'), 'triceps-testa': side('curl'),
+    // Biblioteca — dobradiça de quadril de perfil
+    'terra-encolhimento': side('hipHinge'), 'terra-romeno': side('hipHinge'), 'terra-unilateral': side('hipHinge'),
+    'bom-dia-halteres': side('hipHinge'), 'balanco-halter': side('hipHinge'),
+    // Biblioteca — chão de perfil
+    'prancha-alta': side('plank'), 'abdominal-alcance-vertical': side('crunch'), 'abdominal-torcao': side('crunch'),
+    'isometria-posterior-unilateral': side('gluteBridge'), 'isometria-posterior-carga': side('gluteBridge'),
+    'abdominal-encolhe-estende': side('legExtension'), 'prancha-aranha': side('mountainClimber'),
+};
+function withCamera(exercise: CoachExercise): CoachExercise {
+    const support = CAMERA_SUPPORT[exercise.id];
+    return support ? { ...exercise, manualOnly: false, detector: support.detector, camera: support.camera } : exercise;
+}
 const existingClassifications: Record<string, [LibraryLevel, LibraryCategory]> = {
     'chute-gluteo': ['intermediario', 'cardio'],
     'dead-bug': ['intermediario', 'core'],
@@ -119,13 +173,13 @@ const goalByCategory = { forca: 'forca', cardio: 'cardio', core: 'forca', mobili
 const librarySections = { intermediario: intermediate, avancado: advanced, especialista: expert } as const;
 const libraryExercises = (Object.keys(librarySections) as (keyof typeof librarySections)[]).flatMap(nivel =>
     librarySections[nivel].map(([id, nome, categoria, grupo, equipamento, instrucao, tipo = 'reps', salto]) => ({
-        ...extra(id, nome, [grupo], [goalByCategory[categoria]], equipamento, id, instrucao, tipo, 0, true),
+        ...withCamera(extra(id, nome, [grupo], [goalByCategory[categoria]], equipamento, id, instrucao, tipo, 0, true)),
         nivel,
         categorias: categoria === 'core' && salto ? ['cardio', categoria] : [categoria],
         salto,
     } satisfies CoachExercise)));
 
-export const CATALOG: CoachExercise[] = [...LEGACY, ...EXTRA].map(exercise => {
+export const CATALOG: CoachExercise[] = [...LEGACY, ...EXTRA.map(withCamera)].map(exercise => {
     const classification = existingClassifications[exercise.id];
     if (!classification) return exercise;
     const [nivel, categoria] = classification;

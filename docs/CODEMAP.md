@@ -52,8 +52,8 @@ movemove/
 │  │  ├─ router.ts / state.ts    # rotas por hash; estado em memória entre telas
 │  │  ├─ games.ts                # camada #game-layer que sobe/derruba o Phaser
 │  │  ├─ coach/                  # MoveMove Coach — módulo de treino guiado
-│  │  │  ├─ model.ts             # tipos (Plan, Routine, Day, Result), GOALS, LEVELS, validadores
-│  │  │  ├─ catalog.ts           # 157+ exercícios Coach (superset do legado); COACH_ANIMATIONS
+│  │  │  ├─ model.ts             # tipos (Plan, Routine, Day, Result), GOALS, LEVELS, validadores; PRESCRIPTION/PATTERN/SESSION e generatePlan (ver docs/coach/PESQUISA-SERIES.md)
+│  │  │  ├─ catalog.ts           # 157+ exercícios Coach (superset do legado); COACH_ANIMATIONS; CAMERA_SUPPORT (id → detector, ver docs/coach/DETECTORES.md)
 │  │  │  ├─ library-exercises.ts # exercícios avançados/intermediários (nível, categorias)
 │  │  │  ├─ store.ts             # CoachStore — CRUD de plano, rotinas e resultados em localStorage
 │  │  │  ├─ adaptive.ts          # proposeAdaptation() — algoritmo de ajuste de carga
