@@ -235,9 +235,27 @@ test('Coach: plano gerado repete séries e o treino percorre série, pausa e blo
   await page.getByLabel('Repetições realmente feitas').fill('4');
   await page.getByRole('button', { name: 'Série feita' }).click();
   await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
+  // Refazer (issue #23): na pausa, volta para a série que acabou de fechar, com as repetições zeradas.
+  await page.getByRole('button', { name: 'Refazer série' }).click();
+  await expect(page.getByText('Série 1 de 2')).toBeVisible();
+  await expect(page.getByLabel('Repetições realmente feitas')).toHaveValue('0');
+  await page.getByLabel('Repetições realmente feitas').fill('6');
+  await page.getByRole('button', { name: 'Série feita' }).click();
   await page.getByRole('button', { name: 'Próxima série' }).click();
   await expect(page.getByText('Série 2 de 2')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Confirmar bloco feito' })).toBeVisible();
+  await page.getByLabel('Repetições realmente feitas').fill('2');
+  await page.getByRole('button', { name: 'Confirmar bloco feito' }).click();
+  await expect(page.getByRole('heading', { name: 'Descanso' })).toBeVisible();
+  // Refazer treino: do resumo volta ao primeiro bloco, com confirmação.
+  await page.getByRole('button', { name: 'Encerrar treino' }).click();
+  await expect(page.getByRole('heading', { name: 'Resumo do treino' })).toBeVisible();
+  await expect(page.getByText(/^8 reps/)).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Refazer treino' }).click();
+  await expect(page.getByText(/^Bloco 1 de \d+/)).toBeVisible();
+  await page.getByRole('button', { name: 'Encerrar treino' }).click();
+  await expect(page.getByText(/^0 reps/)).toBeVisible();
 });
 
 test('Coach: laboratório de detectores lista movimentos e registra veredito', async ({ page }) => {

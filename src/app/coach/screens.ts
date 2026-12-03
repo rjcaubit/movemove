@@ -468,6 +468,9 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     let index = 0, completed = 0, reps = 0, seconds = 0, remaining = r.sets[0].seconds, running = false, rest = false, pain = false, finished = false;
     // Séries dentro do bloco: `serie` é a atual (1-based); `seriesPause` é a pausa entre séries; os acumuladores somam até o bloco fechar.
     let serie = 1, seriesPause = false, blockRepsAcc = 0, blockSecondsAcc = 0;
+    // Refazer (issue #23): o que estava somado antes da última série fechar, para voltar a ela durante a pausa ou o descanso.
+    type Rewind = { completed: number; reps: number; seconds: number; blocks: number; serie: number; blockRepsAcc: number; blockSecondsAcc: number };
+    let rewind: Rewind | null = null;
     const voiceKey = 'mm2.coach.voice', autoKey = 'mm2.coach.auto';
     const pref = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
     const setPref = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* Preferência só nesta sessão. */ } };
@@ -487,7 +490,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     function persist() {
         if (!sessionKey || finished) return;
         try {
-            localStorage.setItem(checkpointKey, JSON.stringify({ sessionKey, free, index, completed, reps, seconds, remaining, rest, pain, blocks, usedCamera, inSummary, pendingReps, pendingEffort, blockCamera, cameraMetrics, cameraMeasuredReps, serie, seriesPause, blockRepsAcc, blockSecondsAcc }));
+            localStorage.setItem(checkpointKey, JSON.stringify({ sessionKey, free, index, completed, reps, seconds, remaining, rest, pain, blocks, usedCamera, inSummary, pendingReps, pendingEffort, blockCamera, cameraMetrics, cameraMeasuredReps, serie, seriesPause, blockRepsAcc, blockSecondsAcc, rewind }));
         } catch { /* Continue when storage is unavailable. */ }
     }
     if (sessionKey) try {
@@ -510,6 +513,10 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             seriesPause = checkpoint.seriesPause === true && serie < total;
             blockRepsAcc = Number.isInteger(checkpoint.blockRepsAcc) && checkpoint.blockRepsAcc >= 0 ? checkpoint.blockRepsAcc : 0;
             blockSecondsAcc = Number.isInteger(checkpoint.blockSecondsAcc) && checkpoint.blockSecondsAcc >= 0 ? checkpoint.blockSecondsAcc : 0;
+            const saved = checkpoint.rewind as Partial<Rewind> | null | undefined;
+            rewind = saved && typeof saved === 'object' &&
+                [saved.completed, saved.reps, saved.seconds, saved.blocks, saved.serie, saved.blockRepsAcc, saved.blockSecondsAcc].every(value => Number.isInteger(value) && (value as number) >= 0) &&
+                saved.blocks! <= blocks.length && saved.serie! >= 1 && saved.serie! <= total ? saved as Rewind : null;
             cameraEnabled = false;
             autoReady = false;
         }
@@ -590,6 +597,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     function advance(done: boolean) { stop(); cancelCountdown(); if (!rest) {
         const s = r!.sets[index];
         const total = setSeries(s);
+        const before: Rewind = { completed, reps, seconds: Math.max(0, seconds - Math.max(0, s.seconds - remaining)), blocks: blocks.length, serie, blockRepsAcc, blockSecondsAcc };
         if (done) {
             if (getExercise(s.exerciseId)?.tipo === 'reps') {
                 const n = actual.valueAsNumber;
@@ -600,6 +608,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 }
                 blockRepsAcc += n;
             }
+            rewind = before;
             blockSecondsAcc += Math.max(0, s.seconds - remaining);
             if (serie < total) {
                 // Próxima série do mesmo bloco, depois da pausa.
@@ -607,6 +616,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             }
             completed++;
         } else {
+            rewind = before;
             blockSecondsAcc += Math.max(0, s.seconds - remaining);
         }
         reps += blockRepsAcc;
@@ -620,10 +630,36 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         remaining = r!.rest;
     }
     else {
-        rest = false;
+        rest = false; rewind = null;
         if (seriesPause) { seriesPause = false; serie++; remaining = r!.sets[index].seconds; }
         else { index++; remaining = r!.sets[index].seconds; }
     } persist();render(); }
+    /** Refazer (issue #23): volta para a série em andamento ou para a que acabou de fechar, zerando o cronômetro e as repetições dela e desfazendo o que já tinha sido somado. */
+    function redo() {
+        stop(); cancelCountdown(); closeCamera();
+        const s = r!.sets[index];
+        if (rest) {
+            if (!rewind) return;
+            ({ completed, reps, seconds, serie, blockRepsAcc, blockSecondsAcc } = rewind);
+            blocks.length = rewind.blocks;
+            rest = false; seriesPause = false;
+        } else {
+            seconds = Math.max(0, seconds - Math.max(0, s.seconds - remaining));
+        }
+        rewind = null;
+        remaining = s.seconds; pendingReps = 0; priorCameraReps = 0; cameraMeasuredReps = 0;
+        speak('De novo.');
+        persist(); render();
+    }
+    /** Refazer treino (issue #23): recomeça do primeiro bloco, descartando o que foi registrado nesta sessão (a dor relatada continua marcada). */
+    function restart() {
+        if (finished || !confirm('Refazer o treino do início? O que foi registrado nesta sessão será descartado.')) return;
+        inSummary = false; index = 0; completed = 0; reps = 0; seconds = 0; blocks = []; rest = false; seriesPause = false; serie = 1;
+        blockRepsAcc = 0; blockSecondsAcc = 0; pendingReps = 0; pendingEffort = 'normal'; rewind = null;
+        cameraMetrics = null; blockCamera = false; priorCameraReps = 0; cameraMeasuredReps = 0; usedCamera = false;
+        remaining = r!.sets[0].seconds;
+        persist(); render();
+    }
     function summary() {
         inSummary = true;
         stop();
@@ -660,7 +696,8 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 h('div', null, h('strong', null, completed + '/' + r!.sets.length), h('span', null, 'Blocos')),
                 h('div', null, h('strong', null, reps + ' reps'), h('span', null, 'Repetições')),
                 h('div', null, h('strong', null, fmtClock(seconds * 1000)), h('span', null, 'Tempo ativo'))),
-            label('Esforço percebido', effort), check('Senti dor durante o treino', pain, value => { pain = value; persist(); }), save));
+            label('Esforço percebido', effort), check('Senti dor durante o treino', pain, value => { pain = value; persist(); }),
+            h('div', { class: 'coach-workout-actions' }, button('Refazer treino', restart), save)));
     }
     /** Câmera do bloco: o host recebe o vídeo (ou o aviso) e o toggle liga/desliga; quem decide onde cada um fica é o render. */
     function workoutCamera(exercise: typeof CATALOG[number]): { toggle: HTMLButtonElement | null; host: HTMLElement; available: boolean } {
@@ -773,6 +810,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         const cleanups: Array<() => void> = [];
         cleanup = () => { for (const fn of cleanups) fn(); };
         const exit = h('div', { class: 'coach-workout-exit' },
+            !rest || rewind ? button(totalSeries > 1 ? 'Refazer série' : 'Refazer bloco', redo) : null,
             !rest ? button('Pular bloco', () => advance(false)) : null,
             mode === 'cards' ? button('Encerrar treino', summary) : null,
             button('Senti dor — interromper', () => { pain = true; summary(); }));
