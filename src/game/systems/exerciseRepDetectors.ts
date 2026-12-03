@@ -608,10 +608,16 @@ export class SupermanRep extends CycleDetector {
   }
 }
 
-/** Cadeira isométrica (de frente): coxa na horizontal = quadril na altura do joelho. */
+/**
+ * Cadeira isométrica (de frente): coxa na horizontal = quadril na altura do joelho.
+ * `depth` é a razão coxa/canela máxima aceita: 0.4 = coxa quase horizontal; 0.7 = agachamento
+ * parcial (postura da cadeira do yoga). Em pé a razão fica perto de 1.
+ */
 export class WallSitHold implements HoldDetector {
   readonly focusJoints = [KP.LEFT_KNEE, KP.RIGHT_KNEE];
   liveAmplitude = 0;
+  private readonly depth: number;
+  constructor(depth = 0.4) { this.depth = depth; }
   reset(): void { this.liveAmplitude = 0; }
   process(frame: PoseFrame): boolean {
     const k = frame.keypoints;
@@ -625,7 +631,7 @@ export class WallSitHold implements HoldDetector {
     // Em pé a coxa aparece ~do tamanho da canela (razão ~1); sentado na "cadeira", ~0.
     const ratio = (kneeY - hipY) / shin;
     this.liveAmplitude = clamp01((0.85 - ratio) / 0.6);
-    return ratio < 0.4;
+    return ratio < this.depth;
   }
 }
 
@@ -771,6 +777,81 @@ export class ArmsOutHold implements HoldDetector {
   }
 }
 
+/** Elevação do tronco (graus) acima da horizontal, vista de perfil: 0 deitado, 90 sentado ereto. */
+function torsoElevation(sh: Keypoint, hip: Keypoint): number {
+  return (Math.atan2(hip.y - sh.y, Math.abs(sh.x - hip.x)) * 180) / Math.PI;
+}
+
+/**
+ * Escápulas elevadas, deitado de costas (de perfil): cem do Pilates, hollow hold. O tronco sai do
+ * chão entre ~10° e ~55°; acima disso a pessoa está sentada, não em sustentação abdominal.
+ */
+export class CrunchHold implements HoldDetector {
+  readonly focusJoints = [KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER];
+  liveAmplitude = 0;
+  reset(): void { this.liveAmplitude = 0; }
+  process(frame: PoseFrame): boolean {
+    const s = bestSide(frame, [[KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER], [KP.LEFT_HIP, KP.RIGHT_HIP]]);
+    const sh = frame.keypoints[s === 'L' ? KP.LEFT_SHOULDER : KP.RIGHT_SHOULDER];
+    const hip = frame.keypoints[s === 'L' ? KP.LEFT_HIP : KP.RIGHT_HIP];
+    if (!visible(sh) || !visible(hip)) { this.liveAmplitude = 0; return false; }
+    const elev = torsoElevation(sh, hip);
+    const lying = elev < 55;
+    this.liveAmplitude = lying ? clamp01((elev - 4) / 16) : 0;
+    return lying && elev > 10;
+  }
+}
+
+/**
+ * V sentado (de perfil): postura do barco, teaser. Tronco inclinado para trás (25°–80° do chão) e
+ * pernas elevadas, com o tornozelo (ou o joelho, se for o que aparece) acima da linha do quadril.
+ */
+export class VSitHold implements HoldDetector {
+  readonly focusJoints = [KP.LEFT_HIP, KP.RIGHT_HIP, KP.LEFT_ANKLE, KP.RIGHT_ANKLE];
+  liveAmplitude = 0;
+  reset(): void { this.liveAmplitude = 0; }
+  process(frame: PoseFrame): boolean {
+    const s = bestSide(frame, [[KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER], [KP.LEFT_HIP, KP.RIGHT_HIP], [KP.LEFT_ANKLE, KP.RIGHT_ANKLE]]);
+    const k = frame.keypoints;
+    const sh = k[s === 'L' ? KP.LEFT_SHOULDER : KP.RIGHT_SHOULDER];
+    const hip = k[s === 'L' ? KP.LEFT_HIP : KP.RIGHT_HIP];
+    const ank = k[s === 'L' ? KP.LEFT_ANKLE : KP.RIGHT_ANKLE];
+    const kn = k[s === 'L' ? KP.LEFT_KNEE : KP.RIGHT_KNEE];
+    const end = visible(ank) ? ank : visible(kn) ? kn : null;
+    if (!visible(sh) || !visible(hip) || !end) { this.liveAmplitude = 0; return false; }
+    const torso = torsoElevation(sh, hip);
+    const legs = torsoElevation(end, hip);
+    this.liveAmplitude = clamp01(Math.min((torso - 15) / 30, (legs - 5) / 25));
+    return torso > 25 && torso < 80 && legs > 15;
+  }
+}
+
+/**
+ * Cachorro olhando para baixo (de perfil): V invertido, o quadril é o ponto mais alto e o ângulo
+ * ombro–quadril–tornozelo fica entre 50° e 125°.
+ */
+export class DownDogHold implements HoldDetector {
+  readonly focusJoints = [KP.LEFT_HIP, KP.RIGHT_HIP];
+  liveAmplitude = 0;
+  reset(): void { this.liveAmplitude = 0; }
+  process(frame: PoseFrame): boolean {
+    const s = bestSide(frame, [[KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER], [KP.LEFT_HIP, KP.RIGHT_HIP], [KP.LEFT_ANKLE, KP.RIGHT_ANKLE]]);
+    const k = frame.keypoints;
+    const sh = k[s === 'L' ? KP.LEFT_SHOULDER : KP.RIGHT_SHOULDER];
+    const hip = k[s === 'L' ? KP.LEFT_HIP : KP.RIGHT_HIP];
+    const ank = k[s === 'L' ? KP.LEFT_ANKLE : KP.RIGHT_ANKLE];
+    const kn = k[s === 'L' ? KP.LEFT_KNEE : KP.RIGHT_KNEE];
+    const end = visible(ank) ? ank : visible(kn) ? kn : null;
+    if (!visible(sh) || !visible(hip) || !end) { this.liveAmplitude = 0; return false; }
+    const torso = Math.max(0.05, dist(sh, hip));
+    // Quanto o quadril está acima do mais alto entre ombro e pé, em torsos.
+    const rise = (Math.min(sh.y, end.y) - hip.y) / torso;
+    const angle = jointAngle(sh, hip, end);
+    this.liveAmplitude = clamp01(Math.min(rise / 0.4, (130 - angle) / 30));
+    return rise > 0.1 && angle > 50 && angle < 125;
+  }
+}
+
 export const DETECTORS: Record<string, () => RepDetector> = {
   trunkRotation: () => new TrunkRotationRep(),
   highKnee: () => new HighKneeRep(),
@@ -821,4 +902,9 @@ export const HOLD_DETECTORS: Record<string, () => HoldDetector> = {
   wallSit: () => new WallSitHold(),
   hang: () => new HangHold(),
   armsOut: () => new ArmsOutHold(),
+  // Isométricos deitados, sentados e invertidos da biblioteca (issue #20)
+  squatHold: () => new WallSitHold(0.7),
+  crunchHold: () => new CrunchHold(),
+  vSit: () => new VSitHold(),
+  downDog: () => new DownDogHold(),
 };

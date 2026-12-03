@@ -145,6 +145,9 @@ export const CAMERA_SUPPORT: Record<string, CameraSupport> = {
     'prancha-alta': side('plank'), 'abdominal-alcance-vertical': side('crunch'), 'abdominal-torcao': side('crunch'),
     'isometria-posterior-unilateral': side('gluteBridge'), 'isometria-posterior-carga': side('gluteBridge'),
     'abdominal-encolhe-estende': side('legExtension'), 'prancha-aranha': side('mountainClimber'),
+    // Biblioteca — isométricos (tempo): deitado, sentado em V, invertido e agachamento parcial
+    'cem-pilates': side('crunchHold'), 'hollow-hold': side('crunchHold'), 'postura-barco': side('vSit'),
+    'teaser-pilates': side('vSit'), 'cachorro-olhando-para-baixo': side('downDog'), 'postura-cadeira': front('squatHold'),
 };
 function withCamera(exercise: CoachExercise): CoachExercise {
     const support = CAMERA_SUPPORT[exercise.id];

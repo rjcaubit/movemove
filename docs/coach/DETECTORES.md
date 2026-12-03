@@ -6,7 +6,7 @@
 Um exercício tem "câmera opcional" quando `cameraReady(id)` é verdadeiro: ele não é `manualOnly` e o seu
 `detector` existe no registro do seu tipo (`DETECTORS` para reps, `HOLD_DETECTORS` para tempo). Os 31
 exercícios do catálogo legado já nascem com detector. Os 10 extras do Coach e os 116 da biblioteca de
-referência nascem manuais; `CAMERA_SUPPORT` liga 77 deles a um detector cujo sinal é o movimento principal.
+referência nascem manuais; `CAMERA_SUPPORT` liga 83 deles a um detector cujo sinal é o movimento principal.
 
 A regra para entrar no mapa: **o que o detector mede tem de ser o que o exercício faz**. Variações que
 mudam só a pegada, o implemento ou o ritmo (rosca Zottman, supino Tate, flexão diamante) compartilham o
@@ -44,6 +44,10 @@ de yoga, movimentos de um braço só vistos de frente) seguem manuais.
 | `superman` | `SupermanRep` | lateral | mão e pé saem do chão | super-homem |
 | `plank`, `sidePlank` (tempo) | `PlankHold` | lateral | corpo reto e horizontal | prancha, prancha lateral, prancha alta |
 | `wallSit` (tempo) | `WallSitHold` | frente | quadril na altura do joelho | cadeira isométrica |
+| `squatHold` (tempo) | `WallSitHold(0.7)` | frente | agachamento parcial sustentado | postura da cadeira |
+| `crunchHold` (tempo) | `CrunchHold` | lateral | deitado, tronco 10°–55° acima do chão | cem do Pilates, hollow hold |
+| `vSit` (tempo) | `VSitHold` | lateral | tronco inclinado 25°–80° e pés acima do quadril | postura do barco, teaser |
+| `downDog` (tempo) | `DownDogHold` | lateral | quadril no ponto mais alto, ângulo ombro–quadril–pé 50°–125° | cachorro olhando para baixo |
 | `hang` (tempo) | `HangHold` | frente | pulsos acima da cabeça, braços esticados | sustentação na barra |
 | `armsOut` (tempo) | `ArmsOutHold` | frente | pulsos na linha dos ombros, cotovelos esticados | mobilidade de braços e punhos |
 
@@ -59,8 +63,12 @@ quadril e tornozelo de um lado visíveis; serve tanto deitado quanto em pé de p
   esperado ("alterne"); na contagem o app soma as duas.
 - `sideStep` depende de um centro que se adapta devagar; passos muito lentos ou sempre para o mesmo lado
   deixam de contar.
+- `crunchHold` mede só a elevação do tronco: no cem do Pilates os pulsos dos braços e, no hollow hold, as
+  pernas estendidas não entram na medida. `vSit` aceita joelhos dobrados (barco com apoio) e estendidos.
 - Exercícios de um braço só (remada apoiada, elevação diagonal) e giros deitados (limpador de para-brisa,
-  torção espinhal) seguem manuais por falta de sinal confiável em 2D.
+  torção espinhal) seguem manuais por falta de sinal confiável em 2D. Posturas de equilíbrio em pé
+  (árvore, águia, dançarino, guerreiro 3) e as que dependem de amplitude articular (camelo, roda, vela,
+  pombo, sereia, Z) também.
 
 ## Como adicionar um exercício ao mapa
 

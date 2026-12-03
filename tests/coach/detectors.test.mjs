@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { CATALOG, CAMERA_SUPPORT, cameraReady, getExercise } from '../../src/app/coach/catalog.ts';
-import { DETECTORS, HOLD_DETECTORS, PullupRep, ScapularPullRep, HipHingeRep, LegExtensionRep, HangHold, ArmsOutHold, PushupRep } from '../../src/game/systems/exerciseRepDetectors.ts';
+import { DETECTORS, HOLD_DETECTORS, PullupRep, ScapularPullRep, HipHingeRep, LegExtensionRep, HangHold, ArmsOutHold, PushupRep, CrunchHold, VSitHold, DownDogHold, WallSitHold } from '../../src/game/systems/exerciseRepDetectors.ts';
 
 // Quadros sintéticos: coordenadas normalizadas (0..1, y cresce para baixo), só as articulações informadas são visíveis.
 const KPN = { NOSE: 0, LS: 11, RS: 12, LE: 13, RE: 14, LW: 15, RW: 16, LH: 23, RH: 24, LK: 25, RK: 26, LA: 27, RA: 28 };
@@ -78,6 +78,42 @@ test('curl variant of the elbow cycle needs a deeper angle than the push-up', ()
     assert.equal(reps(new PushupRep(60), [straight, full, straight]), 1);
 });
 
+// Deitado de perfil: tronco no chão (0°), escápulas elevadas (~18°) e sentado (~79°).
+const LYING = { LS: [0.25, 0.60], LH: [0.50, 0.60] };
+const SCAPULAE_UP = { LS: [0.26, 0.52], LH: [0.50, 0.60] };
+const SITTING_UP = { LS: [0.45, 0.35], LH: [0.50, 0.60] };
+test('crunch hold (cem do Pilates, hollow) needs the shoulders off the floor but not a sit-up', () => {
+    assert.equal(holds(new CrunchHold(), LYING), false);
+    assert.equal(holds(new CrunchHold(), SCAPULAE_UP), true);
+    assert.equal(holds(new CrunchHold(), SITTING_UP), false);
+});
+
+// V sentado: tronco a ~51° e tornozelo acima do quadril (~34°); com os pés no chão não vale.
+const V_SIT = { LS: [0.30, 0.40], LH: [0.50, 0.65], LK: [0.68, 0.50], LA: [0.80, 0.45] };
+test('V-sit hold (boat pose, teaser) needs a leaned-back torso and raised legs', () => {
+    assert.equal(holds(new VSitHold(), V_SIT), true);
+    assert.equal(holds(new VSitHold(), { ...V_SIT, LK: [0.68, 0.72], LA: [0.75, 0.80] }), false);
+    assert.equal(holds(new VSitHold(), { ...LYING, LK: [0.68, 0.50], LA: [0.80, 0.45] }), false);
+});
+
+// Cachorro olhando para baixo: quadril no topo, ângulo ombro–quadril–tornozelo ≈ 62°; prancha não vale.
+const DOWN_DOG = { LS: [0.30, 0.55], LH: [0.50, 0.30], LA: [0.70, 0.75] };
+test('downward dog hold needs the hip as the highest point of an inverted V', () => {
+    assert.equal(holds(new DownDogHold(), DOWN_DOG), true);
+    assert.equal(holds(new DownDogHold(), { LS: [0.30, 0.50], LH: [0.50, 0.52], LA: [0.75, 0.55] }), false);
+});
+
+// De frente: em pé a coxa projetada mede o mesmo que a canela; na cadeira do yoga ~0,64; na cadeira isométrica ~0,27.
+const STANDING = { LH: [0.45, 0.50], RH: [0.55, 0.50], LK: [0.45, 0.72], RK: [0.55, 0.72], LA: [0.45, 0.94], RA: [0.55, 0.94] };
+test('squat hold accepts a partial squat that the wall sit rejects', () => {
+    const chair = { ...STANDING, LH: [0.45, 0.58], RH: [0.55, 0.58] };
+    const deep = { ...STANDING, LH: [0.45, 0.66], RH: [0.55, 0.66] };
+    assert.equal(holds(new WallSitHold(0.7), STANDING), false);
+    assert.equal(holds(new WallSitHold(0.7), chair), true);
+    assert.equal(holds(new WallSitHold(), chair), false);
+    assert.equal(holds(new WallSitHold(), deep), true);
+});
+
 test('every camera-support entry points to a catalog exercise and to a detector of its kind', () => {
     for (const [id, support] of Object.entries(CAMERA_SUPPORT)) {
         const exercise = getExercise(id);
@@ -91,5 +127,7 @@ test('every camera-support entry points to a catalog exercise and to a detector 
     assert.equal(cameraReady('mobilidade-tornozelo'), true);
     assert.equal(getExercise('mobilidade-tornozelo').detector, 'calfRaise');
     assert.equal(cameraReady('postura-arvore'), false);
+    assert.equal(cameraReady('cem-pilates'), true);
+    assert.equal(getExercise('cem-pilates').camera, 'lateral');
     assert.ok(CATALOG.filter(exercise => cameraReady(exercise.id)).length >= 100);
 });
