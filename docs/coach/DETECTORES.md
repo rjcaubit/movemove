@@ -72,6 +72,10 @@ entram no `movemove-detectores.json` (`score`).
   repetição rasa e a frase do relatório. O bloco guarda `score` (repetições completas sobre contadas, ou
   tempo em posição sobre tempo avaliado) e o resumo do treino lista "Execução pela câmera" com a dica
   quando o acerto fica abaixo de 75 %. É estimativa por câmera 2D, não avaliação profissional.
+- **Estimativa de movimento** (issue #27, Configurações → Câmera, `mm2.coach.estimate`, desligada por
+  padrão): com ela ligada, a avaliação começa assim que as articulações do movimento (`focusJoints`) estão
+  visíveis com confiança, mesmo que o enquadramento de corpo inteiro falhe. Esqueleto verde-limão e status
+  "Estimando com o corpo parcial" marcam a medida como menos confiável.
 - **Quadro inteiro**: o treino mostra o vídeo sem corte (`contain`); o que a câmera vê é o que o
   enquadramento exige. A câmera já abre com 4:3 e zoom mínimo; "Trocar câmera" (quando há mais de
   uma) percorre as câmeras do aparelho e guarda a escolha em `prefs.cameraId`, a mesma dos jogos.

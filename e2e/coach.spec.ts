@@ -213,6 +213,16 @@ test('Coach: exclusão continua válida depois de reabrir a página', async ({ p
   await expect(page.getByRole('button', { name: 'Criar meu plano' })).toBeVisible();
 });
 
+test('Coach: a estimativa de movimento é uma opção que sobrevive ao recarregar (issue #27)', async ({ page }) => {
+  await page.goto('/app/#/coach/dados');
+  const option = page.getByRole('checkbox', { name: 'Estimativa de movimento' });
+  await expect(option).not.toBeChecked();
+  await option.check();
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: 'Estimativa de movimento' })).toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem('mm2.coach.estimate'))).toBe('on');
+});
+
 test('Coach: plano gerado repete séries e o treino percorre série, pausa e bloco', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/#/coach');

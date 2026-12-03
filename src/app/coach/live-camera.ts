@@ -7,6 +7,7 @@ import { assessFrame } from './assessment.ts';
 import { formCue } from './form-cues.ts';
 import { repBeep, shallowBeep } from './beeps.ts';
 import { loadPrefs, savePrefs } from '../services/prefs.ts';
+import { estimateEnabled } from './camera-prefs.ts';
 import { cameraName } from '../services/cameraName.ts';
 import { h } from '../ui/dom.ts';
 import type { CoachExercise } from './catalog.ts';
@@ -18,8 +19,8 @@ export interface LiveMetrics { reps:number; holdSeconds:number; confidence:numbe
 /** Eventos discretos (para o laboratório de detectores): repetição contada, sustentação observada ou mudança de estado. */
 export type LiveEvent = { kind:'rep'; count:number; amplitude:number } | { kind:'hold'; seconds:number } | { kind:'status'; text:string } | { kind:'ready' };
 export interface LiveCameraHandle { el:HTMLElement; destroy:()=>void; /** Quantas câmeras o aparelho tem (0 se não der para listar). */ cameraCount:()=>Promise<number>; /** Troca para a câmera seguinte e guarda a escolha; devolve o nome dela, ou null se só há uma. */ nextCamera:()=>Promise<string|null> }
-/** Esqueleto (issue #24): branco enquanto procura ou calibra, verde quando o corpo está enquadrado e a avaliação roda. */
-const SKELETON_SEARCH='#f4eee7',SKELETON_READY='#5fe08f';
+/** Esqueleto (issue #24): branco enquanto procura ou calibra, verde quando o corpo está enquadrado e a avaliação roda; verde-limão quando estima com o corpo parcial (issue #27). */
+const SKELETON_SEARCH='#f4eee7',SKELETON_READY='#5fe08f',SKELETON_PARTIAL='#c9e265';
 /** O que fazer para o enquadramento servir, por problema detectado (a imagem é espelhada, então "centralize" em vez de esquerda/direita). */
 const FRAMING_HINT:Record<NonNullable<FramingIssue>,string>={noBody:'Posicione o corpo inteiro na imagem.',tooFar:'Chegue mais perto da câmera.',tooClose:'Afaste-se um pouco da câmera.',headCut:'A cabeça saiu da imagem: abaixe a câmera ou afaste-se.',hipCut:'O quadril saiu da imagem: afaste-se ou incline a câmera.',feetCut:'Os pés saíram da imagem: afaste-se ou incline a câmera para baixo.',offLeft:'Centralize o corpo na imagem.',offRight:'Centralize o corpo na imagem.'};
 export const framingHint=(issue:FramingIssue):string=>issue?FRAMING_HINT[issue]:'Articulações do movimento pouco visíveis: melhore a luz ou o ângulo.';
@@ -42,9 +43,11 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
  if(!detector){hint.textContent='Detector indisponível. Use o registro manual.';return{el,destroy:()=>view.destroy(),cameraCount:async()=>0,nextCamera:async()=>null};}
  const stop=()=>{if(disposed)return;disposed=true;unsub();view.destroy();runtime.stop();};
  const attach=()=>{view.attach(runtime.video.srcObject as MediaStream|null);view.setMirrored(runtime.detector.activeCamera()?.front??true);};
- unsub=runtime.onFrame(f=>{if(disposed)return;view.setFrame(f);const dt=last?Math.min(150,Math.max(0,f.timestamp-last)):0;last=f.timestamp;const issue=detectIssueFor(ex.camera==='lateral'?'floor':'standing',f,view.visibleRect());const a=assessFrame(f,detector.focusJoints);const usable=!issue&&a.usable;
-  if(!usable){stableAt=0;if(lastGood)detector.reset();lastGood=false;status(framingHint(issue));view.setStyle({color:SKELETON_SEARCH});if(active()){n++;confidence+=a.confidence;coverage+=a.coverage;emit();}return;}
-  if(!stableAt)stableAt=f.timestamp;if(f.timestamp-stableAt<700){status('Mantenha a posição para calibrar.');view.setStyle({color:SKELETON_SEARCH});return;}lastGood=true;view.setStyle({color:SKELETON_READY});if(!active()){detector.reset();status('Enquadramento pronto. Inicie o cronômetro.');return;}
+ /** Estimativa de movimento (issue #27): com a opção ligada, basta as articulações do movimento estarem visíveis; o enquadramento de corpo inteiro vira só um aviso. */
+ const estimate=estimateEnabled();
+ unsub=runtime.onFrame(f=>{if(disposed)return;view.setFrame(f);const dt=last?Math.min(150,Math.max(0,f.timestamp-last)):0;last=f.timestamp;const issue=detectIssueFor(ex.camera==='lateral'?'floor':'standing',f,view.visibleRect());const a=assessFrame(f,detector.focusJoints);const partial=estimate&&!!issue&&a.usable;const usable=partial||(!issue&&a.usable);
+  if(!usable){stableAt=0;if(lastGood)detector.reset();lastGood=false;status(estimate&&issue?`${framingHint(issue)} Estimativa precisa ver as articulações do movimento.`:framingHint(issue));view.setStyle({color:SKELETON_SEARCH});if(active()){n++;confidence+=a.confidence;coverage+=a.coverage;emit();}return;}
+  if(!stableAt)stableAt=f.timestamp;if(f.timestamp-stableAt<700){status('Mantenha a posição para calibrar.');view.setStyle({color:SKELETON_SEARCH});return;}lastGood=true;view.setStyle({color:partial?SKELETON_PARTIAL:SKELETON_READY});if(!active()){detector.reset();status(partial?'Estimando com o corpo parcial. Inicie o cronômetro.':'Enquadramento pronto. Inicie o cronômetro.');return;}
   n++;confidence+=a.confidence;coverage+=a.coverage;if(rep&&rep.process(f)){count++;const full=rep.lastAmplitude>=.75;if(full){good++;repBeep();}else shallowBeep();amp+=rep.lastAmplitude;ampN++;onEvent?.({kind:'rep',count,amplitude:rep.lastAmplitude});status(full?`Repetição ${count} detectada.`:`Repetição ${count} contada, mais rasa. ${formCue(ex.detector).live} Só se for confortável.`);}
   if(hold){activeMs+=dt;if(hold.process(f)){const before=Math.floor(holdMs/1000);holdMs+=dt;amp+=hold.liveAmplitude;ampN++;const now=Math.floor(holdMs/1000);if(now!==before)onEvent?.({kind:'hold',seconds:now});status(`Sustentação observada: ${now} s`);}else status(`Posição-alvo ainda não identificada. ${formCue(ex.detector).live}`);}
   emit(detector.liveAmplitude);
