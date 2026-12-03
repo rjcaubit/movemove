@@ -43,7 +43,8 @@ export interface Result {
     effort?: 'easy' | 'normal' | 'hard';
     pain?: boolean;
     at: number;
-    blocks?: { exerciseId:string; reps:number; seconds:number; completed:boolean; amplitude?:number; confidence?:number; coverage?:number; source?:'manual'|'camera'|'mixed' }[];
+    /** `score` (issue #26): acerto medido pela câmera — repetições completas sobre contadas, ou tempo em posição sobre tempo avaliado (0–1). */
+    blocks?: { exerciseId:string; reps:number; seconds:number; completed:boolean; amplitude?:number; score?:number; confidence?:number; coverage?:number; source?:'manual'|'camera'|'mixed' }[];
 }
 export interface Day {
     id: string;
@@ -307,7 +308,7 @@ export function validPlan(x: unknown): x is Plan {
             Object.entries(d.exerciseNames).every(([id, name]) => id.length <= 100 && typeof name === 'string' && name.length <= 200)));
     });
 }
-function validResult(x: unknown): x is Result { const r = x as Result; return !!r && ['manual', 'camera','mixed'].includes(r.source) && [r.completed, r.total, r.reps, r.seconds, r.at].every(n => Number.isFinite(n) && n >= 0) && r.completed <= r.total && (r.pain === undefined || typeof r.pain === 'boolean') && (r.effort === undefined || ['easy', 'normal', 'hard'].includes(r.effort)) && (r.blocks===undefined||Array.isArray(r.blocks)&&r.blocks.length<=60&&r.blocks.every(b=>!!b&&typeof b.exerciseId==='string'&&b.exerciseId.length<=100&&Number.isFinite(b.reps)&&b.reps>=0&&Number.isFinite(b.seconds)&&b.seconds>=0&&typeof b.completed==='boolean'&&[b.amplitude,b.confidence,b.coverage].every(v=>v===undefined||Number.isFinite(v)&&v>=0&&v<=1))); }
+function validResult(x: unknown): x is Result { const r = x as Result; return !!r && ['manual', 'camera','mixed'].includes(r.source) && [r.completed, r.total, r.reps, r.seconds, r.at].every(n => Number.isFinite(n) && n >= 0) && r.completed <= r.total && (r.pain === undefined || typeof r.pain === 'boolean') && (r.effort === undefined || ['easy', 'normal', 'hard'].includes(r.effort)) && (r.blocks===undefined||Array.isArray(r.blocks)&&r.blocks.length<=60&&r.blocks.every(b=>!!b&&typeof b.exerciseId==='string'&&b.exerciseId.length<=100&&Number.isFinite(b.reps)&&b.reps>=0&&Number.isFinite(b.seconds)&&b.seconds>=0&&typeof b.completed==='boolean'&&[b.amplitude,b.score,b.confidence,b.coverage].every(v=>v===undefined||Number.isFinite(v)&&v>=0&&v<=1))); }
 export function advice(result: Result): string { if (result.pain)
     return 'Interrompa o exercício doloroso e procure orientação profissional antes de retomar.'; if (result.completed < result.total || result.effort === 'hard')
     return 'Considere reduzir o volume ou aumentar a recuperação.'; if (result.effort === 'easy')

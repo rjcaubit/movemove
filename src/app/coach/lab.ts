@@ -149,7 +149,7 @@ export function labScreen(root: HTMLElement): () => void {
         try {
             const { liveCamera } = await import('./live-camera.ts');
             if (mine !== token) return;
-            camera = liveCamera(exercise, () => true, m => { if (mine !== token) return; metrics = m; paintStats(); }, 'auto', event => {
+            camera = liveCamera(exercise, () => true, m => { if (mine !== token) return; metrics = m; paintStats(); }, 'contain', event => {
                 if (mine !== token) return;
                 if (event.kind === 'rep') logEvent(`repetição ${event.count} (amplitude ${pct(event.amplitude)})`);
                 else if (event.kind === 'hold') logEvent(`sustentação ${event.seconds} s`);

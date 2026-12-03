@@ -283,6 +283,14 @@
 .coach-workout-voice { min-height: 36px; padding-inline: 10px; border: 1px solid var(--mv-line-2); color: var(--mv-ink); border-radius: 999px; background: #15131199; font-size: .85rem; }
 .coach-workout-voice input { width: 15px; height: 15px; }
 .coach-workout-summary { display: grid; gap: 14px; }
+/* Execução pela câmera (issue #26): uma linha por bloco medido; borda verde = acerto ≥ 75 %, âmbar = com dica. */
+.coach-execution { display: grid; gap: 12px; }
+.coach-execution-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.coach-execution-list li { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--mv-raised); border-left: 4px solid var(--mv-ok); }
+.coach-execution-list li.is-low { border-left-color: var(--mv-warn); }
+.coach-execution-list li span { font-size: .9rem; color: var(--mv-ink-2); }
+.coach-execution-list li p { margin: 0; font-size: .95rem; line-height: 1.4; }
+.coach-execution-note { margin: 0; font-size: .8rem; color: var(--mv-ink-2); }
 .coach-summary-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .coach-summary-metrics > div { display: grid; gap: 4px; padding: 14px 12px; border-radius: 12px; background: var(--mv-raised); overflow-wrap: anywhere; }
 .coach-summary-metrics strong { font: 700 clamp(1.4rem, 4vw, 2rem)/1 var(--mv-display); }
@@ -510,7 +518,7 @@
     .coach-shell-session .coach-page:not(.is-stage) { padding-top: calc(18px + var(--mm-safe-top)); }
     .coach-shell-day-action { grid-template-rows: auto minmax(0, 1fr); }
     .coach-shell-day-action .coach-navigation { display: none; }
-    .coach-shell-day-action .coach-day-page, .coach-workout-page.coach-workout-active:not(.is-stage) { padding-bottom: calc(96px + var(--mm-safe-bottom)); }
+    .coach-shell-day-action .coach-day-page, .coach-workout-page.coach-workout-active:not(.is-stage), .coach-workout-page.coach-workout-done { padding-bottom: calc(96px + var(--mm-safe-bottom)); }
     .coach-day-dock, .coach-workout-page:not(.is-stage) .coach-workout-actions {
         position: fixed; inset: auto 0 0; z-index: 2; justify-content: stretch; align-items: stretch; flex-wrap: nowrap;
         padding: 10px 14px calc(10px + var(--mm-safe-bottom)); background: var(--mv-surface); border-top: 1px solid var(--mv-line);

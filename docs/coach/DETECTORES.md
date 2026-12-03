@@ -61,6 +61,21 @@ imagem. "Acerto agora" é o `liveAmplitude` do detector (0–1); o acerto acumul
 (amplitude ≥ 0,75) sobre contadas ou, nos isométricos, tempo em posição sobre tempo avaliado. Os dois
 entram no `movemove-detectores.json` (`score`).
 
+## Sinais para a pessoa (issues #24, #25 e #26)
+
+- **Esqueleto**: branco enquanto a câmera procura o corpo ou calibra (700 ms parada); verde quando o
+  enquadramento serve e a avaliação está rodando. O texto de status diz o que fazer por problema de
+  enquadramento (`framingHint`: chegue mais perto, afaste-se, centralize, cabeça/pés cortados).
+- **Som**: "plim" (dois toques subindo) a cada repetição com amplitude ≥ 0,75; um toque grave quando a
+  repetição conta mas sai rasa (`repBeep`/`shallowBeep` em `beeps.ts`).
+- **Dicas de execução** (`form-cues.ts`): uma por id de detector, com a frase curta dita ao vivo numa
+  repetição rasa e a frase do relatório. O bloco guarda `score` (repetições completas sobre contadas, ou
+  tempo em posição sobre tempo avaliado) e o resumo do treino lista "Execução pela câmera" com a dica
+  quando o acerto fica abaixo de 75 %. É estimativa por câmera 2D, não avaliação profissional.
+- **Quadro inteiro**: o treino mostra o vídeo sem corte (`contain`); o que a câmera vê é o que o
+  enquadramento exige. A câmera já abre com 4:3 e zoom mínimo; "Trocar câmera" (quando há mais de
+  uma) percorre as câmeras do aparelho e guarda a escolha em `prefs.cameraId`, a mesma dos jogos.
+
 ## Limites conhecidos (para o laboratório)
 
 - `calfRaise` e `scapularPull` medem deslocamentos pequenos (2 % da altura, 12 % do torso); exigem câmera

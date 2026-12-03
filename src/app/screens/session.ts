@@ -1,5 +1,6 @@
 import { assessFrame } from '../coach/assessment.ts';
 import { avatar } from '../coach/avatar.ts';
+import { cameraName } from '../services/cameraName.ts';
 import { finishCoach } from '../coach/store.ts';
 import { h, clear, icon, ring, COLORS } from '../ui/dom.ts';
 import { navigate } from '../router.ts';
@@ -34,19 +35,7 @@ type ViewKey = 'prepare' | 'rest' | 'run' | 'run-land';
 const COUNTDOWN_MS = 3000;
 const LANDSCAPE_MQ = '(min-width: 1024px), (orientation: landscape) and (min-width: 700px)';
 
-/** Nome amigável pra câmera a partir do label do sistema. */
-export function cameraName(label: string, i: number): { name: string; hint: string } {
-  const l = label.toLowerCase();
-  const back = /back|rear|traseira|environment|facing back/.test(l);
-  const front = /front|frontal|user|facing front|facetime/.test(l);
-  const ultra = /ultra|0[.,]5|grande[- ]angular/.test(l);
-  const tele = /tele/.test(l);
-  let name = back ? 'Traseira' : front ? 'Frontal' : `Câmera ${i + 1}`;
-  if (ultra) name += ' ultra-angular';
-  else if (tele) name += ' zoom';
-  const hint = ultra ? 'Mais aberta: cabe o corpo inteiro mais perto' : back ? 'Você não se vê na tela; siga a voz' : '';
-  return { name, hint };
-}
+export { cameraName };
 
 function isDebug(): boolean {
   try { return new URLSearchParams(location.search).get('debug') === '1'; } catch { return false; }

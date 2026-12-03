@@ -6,7 +6,8 @@ import { navigate } from '../router.ts';
 import { GROUP_LABEL } from '../services/catalog.ts';
 import { CATALOG, COACH_ANIMATIONS, getExercise, isReferenceExercise, EQUIP_LABEL, cameraReady, type CoachEquipment as Equipment } from './catalog.ts';
 import { LIBRARY_LEVELS, LIBRARY_CATEGORIES, type LibraryCategory } from './library-exercises.ts';
-import type { LiveMetrics } from './live-camera.ts';
+import type { LiveMetrics, LiveCameraHandle } from './live-camera.ts';
+import { GOOD_SCORE, executionText, formCue } from './form-cues.ts';
 import { avatar } from './avatar.ts';
 import { relations, breathing, availablePresets, progressionLinks } from './school.ts';
 import { dayKey, fmtClock } from '../services/format.ts';
@@ -145,7 +146,7 @@ function routineRows(routine: Routine, result?: Result, names?: Record<string, s
                     h('div', { class: 'coach-day-exercise-meta' }, h('span', null, (setSeries(set) > 1 ? setSeries(set) + '× ' : '') + set.seconds + ' s'), set.reps ? h('span', null, set.reps + ' reps') : null,
                         index < routine.sets.length - 1 ? h('span', null, 'descanso ' + routine.rest + ' s') : null,
                         exercise && cameraReady(exercise.id) ? h('span', null, 'câmera') : null)),
-                registered ? h('span', { class: 'coach-day-result' }, registered.completed ? 'Feito' : 'Pulado') : null);
+                registered ? h('span', { class: 'coach-day-result' }, registered.completed ? 'Feito' + (registered.score !== undefined ? `, ${Math.round(registered.score * 100)}% de acerto` : '') : 'Pulado') : null);
         }));
 }
 
@@ -620,7 +621,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             blockSecondsAcc += Math.max(0, s.seconds - remaining);
         }
         reps += blockRepsAcc;
-        closeCamera();blocks.push({exerciseId:s.exerciseId,reps:blockRepsAcc,seconds:blockSecondsAcc,completed:done,source:blockCamera?'mixed':'manual',...(cameraMetrics?{confidence:cameraMetrics.confidence,coverage:cameraMetrics.coverage,...(cameraMetrics.coverage>=.75&&cameraMetrics.amplitude!==undefined?{amplitude:cameraMetrics.amplitude}:{})}:{})});cameraMetrics=null;blockCamera=false;priorCameraReps=0;cameraMeasuredReps=0;pendingReps=0;
+        closeCamera();blocks.push({exerciseId:s.exerciseId,reps:blockRepsAcc,seconds:blockSecondsAcc,completed:done,source:blockCamera?'mixed':'manual',...(cameraMetrics?{confidence:cameraMetrics.confidence,coverage:cameraMetrics.coverage,...(cameraMetrics.coverage>=.75&&cameraMetrics.amplitude!==undefined?{amplitude:cameraMetrics.amplitude}:{}),...(cameraMetrics.score!==undefined?{score:cameraMetrics.score}:{})}:{})});cameraMetrics=null;blockCamera=false;priorCameraReps=0;cameraMeasuredReps=0;pendingReps=0;
         serie = 1; seriesPause = false; blockRepsAcc = 0; blockSecondsAcc = 0;
         if (index === r!.sets.length - 1) {
             summary();
@@ -668,6 +669,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         cleanup();
         persist();
         p.classList.remove('coach-workout-active', 'is-stage');
+        p.classList.add('coach-workout-done');
         clear(body);
         root.scrollTop = 0;
         const effort = select({ normal: 'Na medida certa', easy: 'Fácil', hard: 'Difícil' }, pendingEffort, value => { pendingEffort = value as typeof pendingEffort; persist(); });
@@ -698,18 +700,30 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 h('div', null, h('strong', null, fmtClock(seconds * 1000)), h('span', null, 'Tempo ativo'))),
             label('Esforço percebido', effort), check('Senti dor durante o treino', pain, value => { pain = value; persist(); }),
             h('div', { class: 'coach-workout-actions' }, button('Refazer treino', restart), save)));
+        // Execução pela câmera (issue #26): um item por bloco medido, com a dica do sinal quando o acerto ficou abaixo de 75 %.
+        const measured = blocks.flatMap(block => { const exercise = getExercise(block.exerciseId); return exercise && block.score !== undefined && block.source !== 'manual' ? [{ block, exercise, score: block.score }] : []; });
+        if (measured.length) body.append(h('section', { class: 'card coach-execution' }, h('h2', { class: 'h2' }, 'Execução pela câmera'),
+            h('ul', { class: 'coach-execution-list' }, ...measured.map(({ exercise, score }) => h('li', { class: score >= GOOD_SCORE ? 'is-ok' : 'is-low' },
+                h('strong', null, exercise.nome), h('span', null, executionText(exercise.tipo, score)),
+                score >= GOOD_SCORE ? null : h('p', null, formCue(exercise.detector).report)))),
+            h('p', { class: 'coach-execution-note' }, 'Estimativa pela câmera, não uma avaliação profissional. Ajuste só o que for confortável.')));
     }
     /** Câmera do bloco: o host recebe o vídeo (ou o aviso) e o toggle liga/desliga; quem decide onde cada um fica é o render. */
-    function workoutCamera(exercise: typeof CATALOG[number]): { toggle: HTMLButtonElement | null; host: HTMLElement; available: boolean } {
+    function workoutCamera(exercise: typeof CATALOG[number]): { toggle: HTMLButtonElement | null; swap: HTMLButtonElement | null; host: HTMLElement; available: boolean } {
         const host = h('div', { class: 'coach-camera-host' });
         if (!cameraReady(exercise.id)) {
             if (cameraEnabled) host.append(text('Sem detector para este movimento. Use o registro manual.'));
-            return { toggle: null, host, available: false };
+            return { toggle: null, swap: null, host, available: false };
         }
         const labelFor = () => cameraEnabled ? 'Desligar câmera' : 'Ligar câmera';
         const toggle = mode === 'stage'
             ? iconButton(cameraEnabled ? 'camera' : 'cameraOff', labelFor(), () => flip(), cameraEnabled)
             : button(labelFor(), () => flip());
+        // Trocar câmera (issue #25): só com a câmera ligada, e só aparece quando o aparelho tem mais de uma.
+        let handle: LiveCameraHandle | null = null;
+        const next = () => { void handle?.nextCamera(); };
+        const swap = cameraEnabled ? (mode === 'stage' ? iconButton('swap', 'Trocar câmera', next) : button('Trocar câmera', next)) : null;
+        if (swap) swap.hidden = true;
         function flip() {
             cameraEnabled = !cameraEnabled;
             if (cameraEnabled) void open();
@@ -742,15 +756,17 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                             persist();
                         }
                     }
-                }, mode === 'stage' ? 'auto' : 'contain');
+                }, 'contain'); // Quadro inteiro sempre (issue #25): nada do que a câmera vê fica cortado, e o enquadramento exigido é o do quadro todo.
                 cameraCleanup = camera.destroy;
+                handle = camera;
+                if (swap) void camera.cameraCount().then(total => { if (token === cameraToken) swap.hidden = total < 2; });
                 host.replaceChildren(camera.el);
             } catch {
                 if (token === cameraToken) host.replaceChildren(h('p', { class: 'coach-live-hint', role: 'status' }, 'Não foi possível iniciar a câmera. Continue manualmente.'));
             }
         }
         if (cameraEnabled) void open();
-        return { toggle, host, available: true };
+        return { toggle, swap, host, available: true };
     }
     function playToggle(): HTMLButtonElement {
         playButton = h('button', { type: 'button', class: 'btn btn-secondary coach-btn coach-stage-play', on: { click: () => { if (countingDown()) cancelCountdown(); else if (running) stop(); else start(); } } });
@@ -788,6 +804,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         clear(body);
         stageHost = null;
         p.classList.add('coach-workout-active');
+        p.classList.remove('coach-workout-done');
         p.classList.toggle('is-stage', mode === 'stage');
         const set = r!.sets[index];
         const exercise = getExercise(set.exerciseId)!;
@@ -838,7 +855,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             const top = h('header', { class: 'coach-stage-top' },
                 iconButton('close', 'Encerrar treino', summary),
                 h('div', { class: 'coach-stage-progress' }, h('span', null, progressText), progress),
-                h('div', { class: 'coach-stage-tools' }, voiceControl, autoToggle(), camera?.toggle, layoutToggle()));
+                h('div', { class: 'coach-stage-tools' }, voiceControl, autoToggle(), camera?.toggle, camera?.swap, layoutToggle()));
             const bottom = h('footer', { class: 'coach-stage-bottom' },
                 h('h2', { class: 'coach-stage-name' }, rest ? (seriesPause ? 'Pausa' : 'Descanso') : exercise.nome,
                     !rest && seriesText ? h('span', { class: 'coach-stage-target' }, seriesText) : null,
@@ -872,7 +889,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 movement = h('section', { class: 'card coach-workout-movement' },
                     h('div', { class: 'coach-workout-card-title' }, coachIcon('library'), h('h3', null, figure ? 'Demonstração' : 'Como executar'),
                         set.reps ? h('span', { class: 'coach-detail-tag' }, 'Meta: ' + set.reps + ' reps') : null),
-                    figure?.el, text(exercise.instrucao + (set.reps && totalSeries > 1 ? ' ' + EFFORT_CUE : '')), camera?.toggle, camera?.host);
+                    figure?.el, text(exercise.instrucao + (set.reps && totalSeries > 1 ? ' ' + EFFORT_CUE : '')), camera?.toggle, camera?.swap, camera?.host);
             }
             body.append(hero, h('div', { class: 'coach-workout-grid' }, timerCard, movement), exit, actions);
         }
