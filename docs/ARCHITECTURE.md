@@ -1,6 +1,6 @@
 # Architecture — Movemove
 
-> Atualizado: 2026-12-02 (MoveMove Coach — landing pública, app Coach com avatar anatômico, câmera ao vivo, plano de 30 dias, SW offline).
+> Atualizado: 2026-12-03 (identidade "Brasa" no Coach e na landing; treino guiado em palco cheio com câmera; ver `docs/design/IDENTIDADE.md`). Antes: 2026-12-02 (landing pública, avatar anatômico, câmera ao vivo, plano de 30 dias, SW offline).
 
 ## Visão de alto nível
 

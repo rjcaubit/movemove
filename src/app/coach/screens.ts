@@ -11,7 +11,8 @@ import { avatar } from './avatar.ts';
 import { relations, breathing, availablePresets, progressionLinks } from './school.ts';
 import { dayKey, fmtClock } from '../services/format.ts';
 import { addHistory, listHistory, clearCoachHistory } from '../services/history.ts';
-import { GOALS, LEVELS, DEFAULT_PROFILE, generatePlan, duration, localDate, reschedule, advice, isLowImpact, validRoutine, validPlan, eligible, type Profile, type Routine, type Day, type Result } from './model.ts';
+import { GOALS, LEVELS, DEFAULT_PROFILE, MAX_SERIES, generatePlan, duration, setSeries, localDate, reschedule, advice, isLowImpact, validRoutine, validPlan, eligible, type Profile, type Routine, type Day, type Result } from './model.ts';
+import { countBeep, goBeep, doneBeep } from './beeps.ts';
 import { loadCoach, saveCoach, finishCoach, exportCoach, importCoach, activatePlan, applyProposals } from './store.ts';
 const button = (label: string, fn: () => void, primary = false) => h('button', { class: `btn ${primary ? 'btn-primary' : 'btn-secondary'} coach-btn`, on: { click: fn } }, label);
 const text = (s: string) => h('p', { class: 'body' }, s);
@@ -19,6 +20,17 @@ const label = (s: string, el: HTMLElement) => h('label', { class: 'coach-field' 
 const option = (value: string, name: string) => h('option', { value }, name);
 const select = (items: Record<string, string>, value: string, change: (v: string) => void) => { const el = h('select', { class: 'coach-input', on: { change: () => change(el.value) } }, ...Object.entries(items).map(([k, v]) => option(k, v))); el.value = value; return el; };
 const check = (name: string, on: boolean, change: (v: boolean) => void) => { const el = h('input', { type: 'checkbox', checked: on, on: { change: () => change(el.checked) } }); return h('label', { class: 'coach-check' }, el, name); };
+/** Metadados lado a lado (sem separador tipográfico): cada parte se explica sozinha. */
+const meta = (...parts: Array<string | null | undefined | false>) => h('span', { class: 'coach-meta' }, ...parts.filter((part): part is string => Boolean(part)).map(part => h('span', null, part)));
+const minutes = (routine: Routine) => Math.ceil(duration(routine) / 60) + ' min';
+const blocks = (routine: Routine) => routine.sets.length + (routine.sets.length === 1 ? ' bloco' : ' blocos');
+/** Palco (câmera/demonstração em tela cheia) ou cards; a escolha fica no aparelho enquanto os dois modos são comparados. */
+const stageKey = 'mm2.coach.stage';
+type StageMode = 'stage' | 'cards';
+function stageMode(): StageMode { try { return localStorage.getItem(stageKey) === 'cards' ? 'cards' : 'stage'; } catch { return 'stage'; } }
+function iconButton(name: Parameters<typeof coachIcon>[0], label: string, click: () => void, pressed?: boolean): HTMLButtonElement {
+    return h('button', { type: 'button', class: 'coach-stage-icon', 'aria-label': label, title: label, 'aria-pressed': pressed === undefined ? undefined : String(pressed), on: { click } }, coachIcon(name, 22));
+}
 const number = (v: number, min: number, max: number, change: (v: number) => void) => { const el = h('input', { class: 'coach-input', type: 'number', min, max, value: v, on: { change: () => change(el.valueAsNumber) } }); return el; };
 const searchable = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 const dateLabel = (d: string) => localDate(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', weekday: 'short' });
@@ -54,8 +66,8 @@ export function coachHome(root: HTMLElement): void {
         h('div', { class: 'coach-panel-heading' }, h('span', { class: 'coach-tile-icon is-mint' }, coachIcon('plan')), h('h2', null, 'Sua próxima sessão')),
         h('strong', { class: 'coach-panel-value' }, todayTitle),
         current?.routine && current.status === 'planned'
-            ? h('span', { class: 'coach-session-meta' }, coachIcon('clock', 16), Math.ceil(duration(current.routine) / 60) + ' min · ' + current.routine.sets.length + ' blocos')
-            : text(next?.routine ? dateLabel(next.date) + ' · ' + next.routine.title : 'Seu calendário aparece aqui depois que você ativar um plano.'),
+            ? h('span', { class: 'coach-session-meta' }, coachIcon('clock', 16), meta(minutes(current.routine), blocks(current.routine)))
+            : text(next?.routine ? dateLabel(next.date) + ', ' + next.routine.title : 'Seu calendário aparece aqui depois que você ativar um plano.'),
         next ? h('a', { class: 'coach-text-link', href: '#/coach/dia/' + next.id }, 'Ver próxima sessão')
             : h('a', { class: 'coach-text-link', href: '#/coach/rotinas' }, 'Explorar rotinas'));
     const progress = h('section', { class: 'card coach-dashboard-panel' },
@@ -100,7 +112,7 @@ export function profileScreen(root: HTMLElement): void {
             throw new Error('Selecione hoje ou uma data futura.');
         const draft = generatePlan(profile);
         clear(p);
-        p.append(coachHeading('Revise seu plano', '/coach/perfil'), text(`${GOALS[profile.goal]} · ${LEVELS[profile.level]} · até ${profile.minutes} min`), text(`${draft.days.filter(d => d.routine).length} sessões e dias de recuperação.`), ...draft.days.filter(d => d.routine).map(d => h('div', { class: 'card coach-stack' }, h('strong', null, dateLabel(d.date)), text(`${d.routine?.title} · ${Math.ceil(duration(d.routine!) / 60)} min · ${d.routine?.sets.length} blocos`))), button('Ativar plano', () => { if (state.plan && !confirm('Arquivar o ciclo atual e iniciar outro?'))
+        p.append(coachHeading('Revise seu plano', '/coach/perfil'), meta(GOALS[profile.goal], LEVELS[profile.level], `até ${profile.minutes} min`), text(`${draft.days.filter(d => d.routine).length} sessões e dias de recuperação.`), ...draft.days.filter(d => d.routine).map(d => h('div', { class: 'card coach-stack' }, h('strong', null, dateLabel(d.date)), h('span', null, d.routine?.title), meta(minutes(d.routine!), blocks(d.routine!)))), button('Ativar plano', () => { if (state.plan && !confirm('Arquivar o ciclo atual e iniciar outro?'))
             return; activatePlan({ ...draft, id: crypto.randomUUID() }); navigate('/coach/plano'); }, true));
     }
     catch (e) {
@@ -116,7 +128,7 @@ export function planScreen(root: HTMLElement): void {
         return;
     }
     const today = dayKey(Date.now());
-    p.append(text(`${GOALS[plan.profile.goal]} · ${LEVELS[plan.profile.level]} · 30 dias`), h('div', { class: 'coach-calendar' }, ...['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(label => h('span', { class: 'coach-weekday' }, label)), ...plan.days.map((d, i) => h('button', { class: `coach-day ${d.status === 'rest' ? 'recovery' : d.status} ${d.date === today ? 'today' : ''}`, style: i === 0 ? 'grid-column-start:' + (localDate(d.date).getDay() + 1) : undefined, 'aria-label': `${dateLabel(d.date)} ${d.status === 'rest' ? 'descanso' : d.status === 'completed' ? 'concluído' : d.status === 'partial' ? 'parcial' : 'treino'}`, on: { click: () => navigate(`/coach/dia/${d.id}`) } }, h('strong', null, localDate(d.date).getDate()), h('span', null, d.status === 'rest' ? '—' : d.status === 'completed' ? '✓' : d.status === 'partial' ? '◐' : '●')))), text('● Treino · ✓ Concluído · ◐ Parcial · — Descanso'), button('Criar novo ciclo', () => navigate('/coach/perfil')), button(data.paused?'Retomar plano':'Pausar plano',()=>{if(data.paused&&plan.days.some(d=>d.result?.pain)){alert('Há relato de dor neste ciclo. Procure orientação antes de iniciar um novo plano.');return;}saveCoach({...data,paused:!data.paused});navigate('/coach/plano');}), ...((data.proposals??[]).length?[h('div',{class:'card coach-stack'},h('strong',null,'Proposta de adaptação'),...data.proposals!.map(x=>text(`${dateLabel(plan.days.find(d=>d.id===x.dayId)?.date??plan.profile.start)}: ${x.reason} · ${Math.ceil(duration(x.routine)/60)} min`)),button('Aplicar ajustes',()=>{if(applyProposals())navigate('/coach/plano');else alert('Não foi possível aplicar com segurança.');},true),button('Recusar ajustes',()=>{saveCoach({...data,proposals:[]});navigate('/coach/plano');}))]:[]));
+    p.append(meta(GOALS[plan.profile.goal], LEVELS[plan.profile.level], '30 dias'), h('div', { class: 'coach-calendar' }, ...['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(label => h('span', { class: 'coach-weekday' }, label)), ...plan.days.map((d, i) => h('button', { class: `coach-day ${d.status === 'rest' ? 'recovery' : d.status} ${d.date === today ? 'today' : ''}`, style: i === 0 ? 'grid-column-start:' + (localDate(d.date).getDay() + 1) : undefined, 'aria-label': `${dateLabel(d.date)} ${d.status === 'rest' ? 'descanso' : d.status === 'completed' ? 'concluído' : d.status === 'partial' ? 'parcial' : 'treino'}`, on: { click: () => navigate(`/coach/dia/${d.id}`) } }, h('strong', null, localDate(d.date).getDate()), h('span', null, d.status === 'rest' ? 'pausa' : d.status === 'completed' ? 'feito' : d.status === 'partial' ? 'parcial' : 'treino')))), button('Criar novo ciclo', () => navigate('/coach/perfil')), button(data.paused?'Retomar plano':'Pausar plano',()=>{if(data.paused&&plan.days.some(d=>d.result?.pain)){alert('Há relato de dor neste ciclo. Procure orientação antes de iniciar um novo plano.');return;}saveCoach({...data,paused:!data.paused});navigate('/coach/plano');}), ...((data.proposals??[]).length?[h('div',{class:'card coach-stack'},h('strong',null,'Proposta de adaptação'),...data.proposals!.map(x=>text(`${dateLabel(plan.days.find(d=>d.id===x.dayId)?.date??plan.profile.start)}: ${x.reason} (${minutes(x.routine)})`)),button('Aplicar ajustes',()=>{if(applyProposals())navigate('/coach/plano');else alert('Não foi possível aplicar com segurança.');},true),button('Recusar ajustes',()=>{saveCoach({...data,proposals:[]});navigate('/coach/plano');}))]:[]));
 }
 function routineRows(routine: Routine, result?: Result, names?: Record<string, string>): HTMLElement {
     return h('ol', { class: 'coach-day-exercises', 'aria-label': 'Sequência de exercícios' },
@@ -124,15 +136,15 @@ function routineRows(routine: Routine, result?: Result, names?: Record<string, s
             const exercise = getExercise(set.exerciseId);
             const figure = exercise ? exerciseStill(exercise, 76) : null;
             const registered = result?.blocks?.[index];
-            const details = [set.seconds + ' s', set.reps ? set.reps + ' reps' : null].filter(Boolean);
             const name = names?.[set.exerciseId] ?? exercise?.nome ?? set.exerciseId;
             return h('li', { class: 'card coach-day-exercise' },
                 h('div', { class: 'coach-day-exercise-image' }, figure ?? coachIcon('library')),
                 h('div', { class: 'coach-day-exercise-copy' },
                     h('span', { class: 'coach-day-exercise-order' }, 'Bloco ' + (index + 1)),
                     exercise ? h('a', { href: '#/coach/exercicio/' + exercise.id }, name) : h('strong', null, name),
-                    h('div', { class: 'coach-day-exercise-meta' }, details.join(' · '),
-                        index < routine.sets.length - 1 ? h('span', null, routine.rest + ' s de descanso') : null)),
+                    h('div', { class: 'coach-day-exercise-meta' }, h('span', null, (setSeries(set) > 1 ? setSeries(set) + '× ' : '') + set.seconds + ' s'), set.reps ? h('span', null, set.reps + ' reps') : null,
+                        index < routine.sets.length - 1 ? h('span', null, 'descanso ' + routine.rest + ' s') : null,
+                        exercise && cameraReady(exercise.id) ? h('span', null, 'câmera') : null)),
                 registered ? h('span', { class: 'coach-day-result' }, registered.completed ? 'Feito' : 'Pulado') : null);
         }));
 }
@@ -153,7 +165,9 @@ export function dayScreen(root: HTMLElement, params: Record<string, string>): vo
     const paused = data.paused || data.plan?.days.some(item => item.result?.pain);
     const upcoming = day.date > today;
     const canStart = day.status === 'planned' && !paused && !upcoming;
-    const cameraAvailable = routine.sets.every(set => cameraReady(set.exerciseId));
+    // A câmera vale para a sessão se ao menos um bloco tem detector; os demais seguem manuais dentro do mesmo treino.
+    const cameraBlocks = routine.sets.filter(set => cameraReady(set.exerciseId)).length;
+    const cameraAvailable = cameraBlocks > 0;
     const stateLabel = day.status === 'completed' ? 'Concluído' : day.status === 'partial' ? 'Parcial' : paused ? 'Pausado' : upcoming ? 'Agendado' : 'Disponível';
     const hero = h('section', { class: 'coach-day-overview' },
         h('time', { dateTime: day.date }, dateLabel(day.date)),
@@ -166,19 +180,22 @@ export function dayScreen(root: HTMLElement, params: Record<string, string>): vo
     if (canStart) {
         root.closest('.coach-shell')?.classList.add('coach-shell-day-action');
         let useCamera = false;
-        const cameraToggle = check('Com câmera', false, value => { useCamera = value; });
-        cameraToggle.classList.add('coach-day-camera-toggle');
+        const note = h('p', { class: 'coach-day-camera-note', role: 'status' });
+        const cameraInput = h('input', { type: 'checkbox', 'aria-label': 'Com câmera', on: { change: () => {
+            useCamera = cameraInput.checked;
+            note.textContent = useCamera ? `Câmera em ${cameraBlocks} de ${routine.sets.length} blocos; os outros você registra manualmente.` : '';
+        } } });
+        const cameraToggle = h('label', { class: 'coach-day-camera-toggle' }, cameraInput, coachIcon('camera', 20), h('span', null, 'Com câmera'));
         const begin = button('Iniciar treino', () => {
             startWithCamera = useCamera;
             navigate('/coach/treino/' + day.id);
         }, true);
         if (!cameraAvailable) {
-            const input = cameraToggle.querySelector('input');
-            if (input) input.disabled = true;
-            cameraToggle.title = 'A câmera ainda não está disponível para todos os exercícios deste treino.';
+            cameraInput.disabled = true;
+            cameraToggle.title = 'Nenhum exercício desta sessão tem detector de câmera ainda.';
         }
         const calendar = h('a', { class: 'coach-day-dock-back', href: '#/coach/plano' }, coachIcon('plan'), 'Meu plano');
-        p.append(h('div', { class: 'coach-day-dock' }, calendar, cameraToggle, begin));
+        p.append(h('div', { class: 'coach-day-dock' }, calendar, cameraToggle, begin), note);
     } else if (paused && !day.result) {
         p.append(h('div', { class: 'card' }, text('Este plano está pausado.')));
     }
@@ -199,8 +216,8 @@ export function dayScreen(root: HTMLElement, params: Record<string, string>): vo
     const optionsBody = h('div', { class: 'coach-stack' });
     if (canStart) {
         optionsBody.append(text(cameraAvailable
-            ? 'Ative “Com câmera” na barra inferior para abrir a avaliação por câmera.'
-            : 'A avaliação por câmera ainda não está disponível para todos os exercícios desta sessão.'));
+            ? `Ative “Com câmera” para abrir a avaliação por câmera em ${cameraBlocks} de ${routine.sets.length} blocos.`
+            : 'A avaliação por câmera ainda não está disponível para os exercícios desta sessão.'));
     }
 
     const allowed = new Set(eligible(plan.profile, true).map(exercise => exercise.id));
@@ -242,7 +259,7 @@ const thumbnailFrames: Readonly<Partial<Record<string, number>>> = {
 };
 
 function exerciseStill(exercise: typeof CATALOG[number], size: number): SVGSVGElement {
-    const figure = createFigure(exercise.poseKeyframes, { size, stroke: 3, color: '#20564b', animate: false, animations: COACH_ANIMATIONS });
+    const figure = createFigure(exercise.poseKeyframes, { size, stroke: 3, color: '#d9cfc5', animate: false, animations: COACH_ANIMATIONS });
     figure.el.setAttribute('aria-hidden', 'true');
     figure.seek(thumbnailFrames[exercise.poseKeyframes] ?? 450);
     return figure.el;
@@ -295,11 +312,12 @@ export function libraryScreen(root: HTMLElement): void {
             h('span', { class: e.poseKeyframes ? 'coach-exercise-preview' : 'coach-exercise-preview is-guide', 'aria-hidden': 'true' },
                 e.poseKeyframes ? thumbnail(e) : coachIcon('library')),
             h('span', { class: 'coach-exercise-copy' }, h('strong', null, e.nome),
-                h('small', null, e.grupo.map(g => GROUP_LABEL[g]).join(' · ') + ' · ' + EQUIP_LABEL[e.equipamento]),
-                h('small', null, [LIBRARY_LEVELS[e.nivel ?? 'iniciante'], ...(e.categorias ?? []).map(key => LIBRARY_CATEGORIES[key])].join(' · ')),
+                h('small', null, [...e.grupo.map(g => GROUP_LABEL[g]), e.equipamento === 'nenhum' ? 'sem equipamento' : EQUIP_LABEL[e.equipamento].toLocaleLowerCase('pt-BR')].join(', ')),
+                h('small', null, [LIBRARY_LEVELS[e.nivel ?? 'iniciante'], ...(e.categorias ?? []).map(key => LIBRARY_CATEGORIES[key])].join(', ')),
                 h('small', { class: 'coach-method' }, cameraReady(e.id) ? 'Câmera opcional' : 'Manual')))));
         if (!filtered.length) list.append(h('p', { class: 'card coach-empty' }, 'Nenhum exercício corresponde aos filtros.'));
     }
+    p.firstElementChild?.append(button('Testar detectores', () => navigate('/coach/lab')));
     p.append(h('div', { class: 'coach-library-tools' },
         h('div', { class: 'coach-library-primary' }, h('div', { class: 'coach-search' }, coachIcon('search'), input), level),
         h('div', { class: 'coach-chip-list', role: 'group', 'aria-label': 'Categoria do exercício' }, ...choices),
@@ -372,16 +390,15 @@ let startWithCamera=false;
 export function routineScreen(root: HTMLElement): void {
     const p = page(root, 'Rotinas');
     const data = loadCoach();
-    const meta = (routine: Routine) => routine.sets.length + ' blocos · ' + Math.ceil(duration(routine) / 60) + ' min';
     const presetCards = availablePresets().map(routine => h('article', { class: 'card coach-routine-card' },
         h('span', { class: 'coach-tile-icon is-lilac' }, coachIcon('routines')),
-        h('h3', null, routine.title), text(meta(routine)), button('Copiar para minhas rotinas', () => {
+        h('h3', null, routine.title), meta(blocks(routine), minutes(routine)), button('Copiar para minhas rotinas', () => {
             const current = loadCoach();
             void saveCoach({ ...current, routines: [...current.routines, { ...routine, id: crypto.randomUUID() }] });
             navigate('/coach/rotinas');
         })));
     const savedCards = data.routines.map(routine => h('article', { class: 'card coach-routine-card' },
-        h('h3', null, routine.title), text(meta(routine)),
+        h('h3', null, routine.title), meta(blocks(routine), minutes(routine)),
         button('Treinar', () => startFreeWorkout(routine, 'routine'), true),
         h('details', null, h('summary', null, 'Opções da rotina'),
             h('div', { class: 'coach-stack' }, button('Editar', () => navigate('/coach/rotina/' + routine.id)),
@@ -414,7 +431,7 @@ export function editorScreen(root: HTMLElement, params: Record<string, string>):
     const picker = select(Object.fromEntries(CATALOG.map(e => [e.id, e.nome])), CATALOG[0].id, () => { });
     const body = h('div', { class: 'coach-stack' });
     const msg = h('div', { role: 'status', class: 'body' });
-    function render() { clear(body); r.sets.forEach((s, i) => { const e = getExercise(s.exerciseId)!; body.append(h('div', { class: 'card coach-stack' }, h('strong', null, `${i + 1}. ${e.nome}`), label('Duração (segundos)', number(s.seconds, 5, 180, v => s.seconds = v)), e.tipo === 'reps' ? label('Meta de reps', number(s.reps ?? 5, 1, 100, v => s.reps = v)) : null, h('div', { class: 'coach-grid' }, button('↑', () => { if (i > 0) {
+    function render() { clear(body); r.sets.forEach((s, i) => { const e = getExercise(s.exerciseId)!; body.append(h('div', { class: 'card coach-stack' }, h('strong', null, `${i + 1}. ${e.nome}`), label('Duração (segundos)', number(s.seconds, 5, 180, v => s.seconds = v)), e.tipo === 'reps' ? label('Meta de reps', number(s.reps ?? 5, 1, 100, v => s.reps = v)) : null, label('Séries', number(setSeries(s), 1, MAX_SERIES, v => { if (v > 1) s.series = v; else delete s.series; })), h('div', { class: 'coach-grid' }, button('↑', () => { if (i > 0) {
         [r.sets[i - 1], r.sets[i]] = [r.sets[i], r.sets[i - 1]];
         render();
     } }), button('↓', () => { if (i + 1 < r.sets.length) {
@@ -449,6 +466,19 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     let cameraEnabled=startWithCamera;startWithCamera=false;let cameraMetrics:LiveMetrics|null=null;let cameraCleanup:()=>void=()=>{};let cameraToken=0;let usedCamera=false;let blockCamera=false;let cameraRepBase=0;let priorCameraReps=0;let cameraMeasuredReps=0;
     function closeCamera(){cameraToken++;cameraCleanup();cameraCleanup=()=>{};}
     let index = 0, completed = 0, reps = 0, seconds = 0, remaining = r.sets[0].seconds, running = false, rest = false, pain = false, finished = false;
+    // Séries dentro do bloco: `serie` é a atual (1-based); `seriesPause` é a pausa entre séries; os acumuladores somam até o bloco fechar.
+    let serie = 1, seriesPause = false, blockRepsAcc = 0, blockSecondsAcc = 0;
+    const voiceKey = 'mm2.coach.voice', autoKey = 'mm2.coach.auto';
+    const pref = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+    const setPref = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* Preferência só nesta sessão. */ } };
+    const voice = h('input', { type: 'checkbox', 'aria-label': 'Orientação por voz', checked: pref(voiceKey) !== 'off', on: { change: () => setPref(voiceKey, voice.checked ? 'on' : 'off') } });
+    // Modo automático: contagem 3-2-1-Vai, cronômetro sozinho e descanso que avança sozinho. Ligado por padrão.
+    let auto = pref(autoKey) !== 'off';
+    let autoReady = true;
+    let autoTimer: number | undefined;
+    let countdownTimer: number | undefined;
+    let countdownEl: HTMLElement | null = null;
+    let stageHost: HTMLElement | null = null;
     const sessionKey = d ? JSON.stringify([data.plan?.id, d.id, r.rest, r.sets]) : free?.id;
     let blocks: NonNullable<Result['blocks']> = [];
     let inSummary = false;
@@ -457,7 +487,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     function persist() {
         if (!sessionKey || finished) return;
         try {
-            localStorage.setItem(checkpointKey, JSON.stringify({ sessionKey, free, index, completed, reps, seconds, remaining, rest, pain, blocks, usedCamera, inSummary, pendingReps, pendingEffort, blockCamera, cameraMetrics, cameraMeasuredReps }));
+            localStorage.setItem(checkpointKey, JSON.stringify({ sessionKey, free, index, completed, reps, seconds, remaining, rest, pain, blocks, usedCamera, inSummary, pendingReps, pendingEffort, blockCamera, cameraMetrics, cameraMeasuredReps, serie, seriesPause, blockRepsAcc, blockSecondsAcc }));
         } catch { /* Continue when storage is unavailable. */ }
     }
     if (sessionKey) try {
@@ -475,7 +505,13 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             blockCamera = checkpoint.blockCamera === true;
             cameraMetrics = checkpoint.cameraMetrics ?? null;
             priorCameraReps = cameraMeasuredReps = Number.isInteger(checkpoint.cameraMeasuredReps) && checkpoint.cameraMeasuredReps >= 0 ? checkpoint.cameraMeasuredReps : 0;
+            const total = setSeries(r.sets[index]);
+            serie = Number.isInteger(checkpoint.serie) && checkpoint.serie >= 1 && checkpoint.serie <= total ? checkpoint.serie : 1;
+            seriesPause = checkpoint.seriesPause === true && serie < total;
+            blockRepsAcc = Number.isInteger(checkpoint.blockRepsAcc) && checkpoint.blockRepsAcc >= 0 ? checkpoint.blockRepsAcc : 0;
+            blockSecondsAcc = Number.isInteger(checkpoint.blockSecondsAcc) && checkpoint.blockSecondsAcc >= 0 ? checkpoint.blockSecondsAcc : 0;
             cameraEnabled = false;
+            autoReady = false;
         }
     } catch { /* Ignore unreadable checkpoints. */ }
     let tickAt = 0;
@@ -483,7 +519,6 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     let cleanup: () => void = () => { };
     let count = h('div');
     let actual = h('input');
-    const voice = h('input', { type: 'checkbox', 'aria-label': 'Orientação por voz' });
     function speak(message: string): void {
         if (!voice.checked || !('speechSynthesis' in window)) return;
         const localVoice = speechSynthesis.getVoices().find(item => item.localService && /^pt(?:-|_|$)/i.test(item.lang));
@@ -494,24 +529,68 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         speechSynthesis.cancel();
         speechSynthesis.speak(utterance);
     }
-    const voiceControl = h('label', { class: 'coach-check coach-workout-voice' }, voice, 'Voz local');
+    const voiceControl = h('label', { class: 'coach-check coach-workout-voice' }, voice, coachIcon('voice', 18), h('span', null, 'Voz local'));
+    let mode: StageMode = stageMode();
+    let playButton: HTMLButtonElement | null = null;
+    function syncPlay() {
+        if (!playButton) return;
+        const counting = countingDown();
+        playButton.replaceChildren(coachIcon(running || counting ? 'pause' : 'play', 20), h('span', null, counting ? 'Cancelar' : running ? 'Pausar' : 'Iniciar'));
+        playButton.setAttribute('aria-pressed', String(running || counting));
+    }
     const stop = () => { running = false; if (timer !== undefined) {
         window.clearInterval(timer);
         timer = undefined;
-    } };
-    function start() { if (running || remaining <= 0)
-        return; running = true;speak(rest?'Descanse.':getExercise(r!.sets[index].exerciseId)?.nome??'Começar'); tickAt = performance.now(); timer = window.setInterval(() => { const now = performance.now(); if (now - tickAt >= 1000) {
+    } if (autoTimer !== undefined) { window.clearTimeout(autoTimer); autoTimer = undefined; } syncPlay(); };
+    function cancelCountdown() {
+        if (countdownTimer !== undefined) { window.clearInterval(countdownTimer); countdownTimer = undefined; }
+        countdownEl?.remove();
+        countdownEl = null;
+        syncPlay();
+    }
+    const countingDown = () => countdownTimer !== undefined;
+    /** 3-2-1-Vai com bipes (5 segundos quando a câmera está ligada, para dar tempo de se posicionar). */
+    function countdown(then: () => void) {
+        cancelCountdown();
+        let n = cameraEnabled && !rest ? 5 : 3;
+        countdownEl = h('div', { class: 'coach-countdown', role: 'status', 'aria-live': 'assertive' }, String(n));
+        (stageHost ?? body).append(countdownEl);
+        if (n <= 3) countBeep();
+        syncPlay();
+        countdownTimer = window.setInterval(() => {
+            n--;
+            if (!countdownEl) return;
+            if (n > 0) { countdownEl.textContent = String(n); if (n <= 3) countBeep(); return; }
+            window.clearInterval(countdownTimer); countdownTimer = undefined;
+            countdownEl.textContent = 'Vai!'; countdownEl.classList.add('is-go');
+            goBeep(); speak('Vai!');
+            const el = countdownEl; countdownEl = null;
+            window.setTimeout(() => { el.remove(); then(); }, 550);
+            syncPlay();
+        }, 1000);
+    }
+    function start() { if (running || remaining <= 0 || countingDown()) return; if (rest) begin(); else countdown(begin); }
+    function begin() { if (running || remaining <= 0)
+        return; running = true;syncPlay();if (rest) speak('Descanse.'); tickAt = performance.now(); timer = window.setInterval(() => { const now = performance.now(); if (now - tickAt >= 1000) {
         const step = Math.min(remaining, Math.floor((now - tickAt) / 1000));
         remaining -= step;
         tickAt += step * 1000;
         if (!rest)
             seconds += step;
         count.textContent = fmtClock(remaining * 1000);persist();
-        if (remaining <= 0){stop();speak(rest?'Próximo exercício.':'Tempo concluído.');}
+        if (remaining <= 0){stop();doneBeep();speak(rest?'Próximo.':'Tempo concluído.');timerEnded();}
     } }, 150); }
-    function advance(done: boolean) { stop(); if (!rest) {
+    /** No modo automático o descanso avança sozinho e o bloco fecha quando há o que registrar; reps em branco esperam a pessoa. */
+    function timerEnded() {
+        if (!auto) return;
+        const exercise = getExercise(r!.sets[index].exerciseId);
+        const canClose = rest || exercise?.tipo !== 'reps' || actual.valueAsNumber >= 1;
+        if (canClose) autoTimer = window.setTimeout(() => { autoTimer = undefined; advance(true); }, rest ? 400 : 1500);
+    }
+    function advance(done: boolean) { stop(); cancelCountdown(); if (!rest) {
         const s = r!.sets[index];
-        let blockReps=0; if (done) {
+        const total = setSeries(s);
+        if (done) {
             if (getExercise(s.exerciseId)?.tipo === 'reps') {
                 const n = actual.valueAsNumber;
                 if (!Number.isInteger(n) || n < 1 || n > 1000) {
@@ -519,11 +598,20 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                     actual.reportValidity();
                     return;
                 }
-                reps += n;blockReps=n;
+                blockRepsAcc += n;
+            }
+            blockSecondsAcc += Math.max(0, s.seconds - remaining);
+            if (serie < total) {
+                // Próxima série do mesmo bloco, depois da pausa.
+                closeCamera(); seriesPause = true; rest = true; remaining = r!.rest; pendingReps = 0; persist(); render(); return;
             }
             completed++;
+        } else {
+            blockSecondsAcc += Math.max(0, s.seconds - remaining);
         }
-        closeCamera();blocks.push({exerciseId:s.exerciseId,reps:blockReps,seconds:Math.max(0,s.seconds-remaining),completed:done,source:blockCamera?'mixed':'manual',...(cameraMetrics?{confidence:cameraMetrics.confidence,coverage:cameraMetrics.coverage,...(cameraMetrics.coverage>=.75&&cameraMetrics.amplitude!==undefined?{amplitude:cameraMetrics.amplitude}:{})}:{})});cameraMetrics=null;blockCamera=false;priorCameraReps=0;cameraMeasuredReps=0;pendingReps=0;
+        reps += blockRepsAcc;
+        closeCamera();blocks.push({exerciseId:s.exerciseId,reps:blockRepsAcc,seconds:blockSecondsAcc,completed:done,source:blockCamera?'mixed':'manual',...(cameraMetrics?{confidence:cameraMetrics.confidence,coverage:cameraMetrics.coverage,...(cameraMetrics.coverage>=.75&&cameraMetrics.amplitude!==undefined?{amplitude:cameraMetrics.amplitude}:{})}:{})});cameraMetrics=null;blockCamera=false;priorCameraReps=0;cameraMeasuredReps=0;pendingReps=0;
+        serie = 1; seriesPause = false; blockRepsAcc = 0; blockSecondsAcc = 0;
         if (index === r!.sets.length - 1) {
             summary();
             return;
@@ -533,16 +621,17 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     }
     else {
         rest = false;
-        index++;
-        remaining = r!.sets[index].seconds;
+        if (seriesPause) { seriesPause = false; serie++; remaining = r!.sets[index].seconds; }
+        else { index++; remaining = r!.sets[index].seconds; }
     } persist();render(); }
     function summary() {
         inSummary = true;
         stop();
+        cancelCountdown();
         closeCamera();
         cleanup();
         persist();
-        p.classList.remove('coach-workout-active');
+        p.classList.remove('coach-workout-active', 'is-stage');
         clear(body);
         root.scrollTop = 0;
         const effort = select({ normal: 'Na medida certa', easy: 'Fácil', hard: 'Difícil' }, pendingEffort, value => { pendingEffort = value as typeof pendingEffort; persist(); });
@@ -573,22 +662,31 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 h('div', null, h('strong', null, fmtClock(seconds * 1000)), h('span', null, 'Tempo ativo'))),
             label('Esforço percebido', effort), check('Senti dor durante o treino', pain, value => { pain = value; persist(); }), save));
     }
-    function workoutCamera(exercise: typeof CATALOG[number]): HTMLElement {
-        if (!cameraReady(exercise.id)) return text('Sem detector para este movimento. Use o registro manual.');
-        const host = h('div', { class: 'coach-stack' });
-        const toggle = button(cameraEnabled ? 'Desligar câmera' : 'Ligar câmera', () => {
+    /** Câmera do bloco: o host recebe o vídeo (ou o aviso) e o toggle liga/desliga; quem decide onde cada um fica é o render. */
+    function workoutCamera(exercise: typeof CATALOG[number]): { toggle: HTMLButtonElement | null; host: HTMLElement; available: boolean } {
+        const host = h('div', { class: 'coach-camera-host' });
+        if (!cameraReady(exercise.id)) {
+            if (cameraEnabled) host.append(text('Sem detector para este movimento. Use o registro manual.'));
+            return { toggle: null, host, available: false };
+        }
+        const labelFor = () => cameraEnabled ? 'Desligar câmera' : 'Ligar câmera';
+        const toggle = mode === 'stage'
+            ? iconButton(cameraEnabled ? 'camera' : 'cameraOff', labelFor(), () => flip(), cameraEnabled)
+            : button(labelFor(), () => flip());
+        function flip() {
             cameraEnabled = !cameraEnabled;
-            toggle.textContent = cameraEnabled ? 'Desligar câmera' : 'Ligar câmera';
             if (cameraEnabled) void open();
             else {
                 priorCameraReps = Math.max(priorCameraReps, cameraMeasuredReps);
                 closeCamera();
-                host.replaceChildren();
             }
-        });
+            // No palco a mídia troca (câmera ↔ demonstração); nos cards basta esvaziar o host.
+            if (mode === 'stage') render();
+            else { toggle.textContent = labelFor(); if (!cameraEnabled) host.replaceChildren(); }
+        }
         async function open() {
             const token = ++cameraToken;
-            host.replaceChildren(text('Carregando detector local…'));
+            host.replaceChildren(h('p', { class: 'coach-live-hint', role: 'status' }, 'Carregando detector local…'));
             try {
                 const { liveCamera } = await import('./live-camera.ts');
                 if (token !== cameraToken || !cameraEnabled) return;
@@ -607,69 +705,148 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                             persist();
                         }
                     }
-                });
+                }, mode === 'stage' ? 'auto' : 'contain');
                 cameraCleanup = camera.destroy;
                 host.replaceChildren(camera.el);
             } catch {
-                if (token === cameraToken) host.replaceChildren(text('Não foi possível iniciar a câmera. Continue manualmente.'));
+                if (token === cameraToken) host.replaceChildren(h('p', { class: 'coach-live-hint', role: 'status' }, 'Não foi possível iniciar a câmera. Continue manualmente.'));
             }
         }
         if (cameraEnabled) void open();
-        return h('div', { class: 'coach-stack' }, toggle, host);
+        return { toggle, host, available: true };
+    }
+    function playToggle(): HTMLButtonElement {
+        playButton = h('button', { type: 'button', class: 'btn btn-secondary coach-btn coach-stage-play', on: { click: () => { if (countingDown()) cancelCountdown(); else if (running) stop(); else start(); } } });
+        syncPlay();
+        return playButton;
+    }
+    function autoToggle(): HTMLButtonElement {
+        return iconButton('auto', auto ? 'Modo automático ligado' : 'Modo automático desligado', () => {
+            auto = !auto;
+            setPref(autoKey, auto ? 'on' : 'off');
+            render();
+        }, auto);
+    }
+    function layoutToggle(): HTMLButtonElement {
+        return iconButton('layout', mode === 'stage' ? 'Ver em cards' : 'Ver em palco', () => {
+            mode = mode === 'stage' ? 'cards' : 'stage';
+            try { localStorage.setItem(stageKey, mode); } catch { /* Preferência só nesta sessão. */ }
+            render();
+        });
+    }
+    function repsField(exercise: typeof CATALOG[number]): HTMLElement | null {
+        if (rest || exercise.tipo !== 'reps') return null;
+        if (mode === 'cards') return label('Repetições realmente feitas', actual);
+        actual.id = 'coach-reps-actual';
+        const bump = (delta: number) => { actual.value = String(Math.min(1000, Math.max(0, (Number(actual.value) || 0) + delta))); actual.dispatchEvent(new Event('input')); };
+        return h('div', { class: 'coach-stage-reps' }, h('label', { class: 'label', for: actual.id }, 'Repetições realmente feitas'),
+            h('div', { class: 'coach-stepper' }, h('button', { type: 'button', 'aria-label': 'Uma repetição a menos', on: { click: () => bump(-1) } }, '−'),
+                actual, h('button', { type: 'button', 'aria-label': 'Uma repetição a mais', on: { click: () => bump(1) } }, '+')));
     }
 
     function render() {
         closeCamera();
+        cancelCountdown();
         cleanup();
         clear(body);
+        stageHost = null;
         p.classList.add('coach-workout-active');
+        p.classList.toggle('is-stage', mode === 'stage');
         const set = r!.sets[index];
         const exercise = getExercise(set.exerciseId)!;
         const upcoming = r!.sets[index + 1];
-        const instruction = rest && upcoming ? getExercise(upcoming.exerciseId)?.nome : null;
+        const totalSeries = setSeries(set);
+        const nextName = rest ? (seriesPause ? exercise.nome : upcoming ? getExercise(upcoming.exerciseId)?.nome : null) : null;
+        const seriesText = totalSeries > 1 ? 'Série ' + (rest && seriesPause ? serie + 1 : serie) + ' de ' + totalSeries : null;
+        const lastSeries = serie >= totalSeries;
+        const confirmLabel = rest ? (seriesPause ? 'Próxima série' : 'Próximo bloco') : lastSeries ? 'Confirmar bloco feito' : 'Série feita';
         const progressText = 'Bloco ' + (index + 1) + ' de ' + r!.sets.length;
-        const hero = h('section', { class: 'coach-workout-hero' },
-            h('div', { class: 'coach-workout-hero-heading' }, h('span', null, progressText),
-                voiceControl),
-            h('h2', null, rest ? 'Descanso' : exercise.nome),
-            h('progress', { max: r!.sets.length, value: Math.min(r!.sets.length, index + (rest ? 1 : 0)), 'aria-label': 'Progresso da sessão' }));
-
+        const progress = h('progress', { max: r!.sets.length, value: Math.min(r!.sets.length, index + (rest ? 1 : 0)), 'aria-label': 'Progresso da sessão' });
         count = h('div', { class: 'coach-timer', 'aria-live': 'off' }, fmtClock(remaining * 1000));
         actual = number(pendingReps, 0, 1000, () => actual.setCustomValidity(''));
         actual.addEventListener('input', () => {
             const value = actual.valueAsNumber;
             if (Number.isInteger(value) && value >= 0 && value <= 1000) { pendingReps = value; persist(); }
         });
-        const timerCard = h('section', { class: 'card coach-workout-timing' },
-            h('div', { class: 'coach-workout-card-title' }, coachIcon('clock'), h('h3', null, rest ? 'Tempo de descanso' : 'Tempo do bloco')),
-            count, h('div', { class: 'coach-grid' }, button('Iniciar', start, true), button('Pausar', stop)),
-            !rest && exercise.tipo === 'reps' ? label('Repetições realmente feitas', actual) : null);
+        const camera = rest ? null : workoutCamera(exercise);
+        const showCamera = !!camera && camera.available && cameraEnabled;
+        const cleanups: Array<() => void> = [];
+        cleanup = () => { for (const fn of cleanups) fn(); };
+        const exit = h('div', { class: 'coach-workout-exit' },
+            !rest ? button('Pular bloco', () => advance(false)) : null,
+            mode === 'cards' ? button('Encerrar treino', summary) : null,
+            button('Senti dor — interromper', () => { pain = true; summary(); }));
+        const actions = h('div', { class: 'coach-workout-actions' }, playToggle(),
+            button(confirmLabel, () => advance(true), true));
 
-        let movement: HTMLElement;
-        if (rest) {
-            movement = h('section', { class: 'card coach-workout-movement' },
-                h('div', { class: 'coach-workout-card-title' }, coachIcon('library'), h('h3', null, 'Próximo exercício')),
-                h('strong', null, instruction ?? 'Fim da sessão'));
+        if (mode === 'stage') {
+            const media = h('div', { class: 'coach-stage-media' });
+            if (rest) {
+                media.append(h('div', { class: 'coach-stage-rest' }, h('span', null, seriesPause ? 'A seguir, ' + seriesText!.toLocaleLowerCase('pt-BR') : 'A seguir'), h('strong', null, nextName ?? 'Fim da sessão')));
+            } else if (showCamera) {
+                media.append(camera!.host);
+                if (exercise.poseKeyframes) {
+                    const pip = avatar(exercise, 120, true);
+                    cleanups.push(pip.destroy);
+                    media.append(h('div', { class: 'coach-stage-pip', 'aria-hidden': 'true' }, pip.el));
+                }
+            } else if (exercise.poseKeyframes) {
+                const figure = avatar(exercise, 420);
+                cleanups.push(figure.destroy);
+                media.append(figure.el);
+            } else {
+                media.append(h('p', null, exercise.instrucao));
+            }
+            const top = h('header', { class: 'coach-stage-top' },
+                iconButton('close', 'Encerrar treino', summary),
+                h('div', { class: 'coach-stage-progress' }, h('span', null, progressText), progress),
+                h('div', { class: 'coach-stage-tools' }, voiceControl, autoToggle(), camera?.toggle, layoutToggle()));
+            const bottom = h('footer', { class: 'coach-stage-bottom' },
+                h('h2', { class: 'coach-stage-name' }, rest ? (seriesPause ? 'Pausa' : 'Descanso') : exercise.nome,
+                    !rest && seriesText ? h('span', { class: 'coach-stage-target' }, seriesText) : null,
+                    !rest && set.reps ? h('span', { class: 'coach-stage-target' }, 'meta ' + set.reps + ' reps') : null),
+                rest ? null : h('p', { class: 'coach-stage-instruction' }, exercise.instrucao),
+                camera && cameraEnabled && !camera.available ? camera.host : null,
+                h('div', { class: 'coach-stage-readout' },
+                    h('div', { class: 'coach-stage-count' }, count, h('small', null, rest ? 'descanso' : 'tempo do bloco')),
+                    repsField(exercise)),
+                actions, exit);
+            stageHost = h('section', { class: 'coach-stage' }, media,
+                h('div', { class: 'coach-stage-shade is-top' }), h('div', { class: 'coach-stage-shade is-bottom' }), top, bottom);
+            body.append(stageHost);
         } else {
-            const figure = exercise.poseKeyframes ? avatar(exercise, 230) : null;
-            if (figure) cleanup = figure.destroy;
-            movement = h('section', { class: 'card coach-workout-movement' },
-                h('div', { class: 'coach-workout-card-title' }, coachIcon('library'), h('h3', null, figure ? 'Demonstração' : 'Como executar'),
-                    set.reps ? h('span', { class: 'coach-detail-tag' }, 'Meta: ' + set.reps + ' reps') : null),
-                figure?.el, text(exercise.instrucao), workoutCamera(exercise));
+            const hero = h('section', { class: 'coach-workout-hero' },
+                h('div', { class: 'coach-workout-hero-heading' }, h('span', null, progressText + (seriesText ? ', ' + seriesText.toLocaleLowerCase('pt-BR') : '')),
+                    h('div', { class: 'coach-workout-hero-tools' }, voiceControl, autoToggle(), layoutToggle())),
+                h('h2', null, rest ? (seriesPause ? 'Pausa' : 'Descanso') : exercise.nome), progress);
+            const timerCard = h('section', { class: 'card coach-workout-timing' },
+                h('div', { class: 'coach-workout-card-title' }, coachIcon('clock'), h('h3', null, rest ? 'Tempo de descanso' : 'Tempo do bloco')),
+                count, repsField(exercise));
+            stageHost = timerCard;
+            let movement: HTMLElement;
+            if (rest) {
+                movement = h('section', { class: 'card coach-workout-movement' },
+                    h('div', { class: 'coach-workout-card-title' }, coachIcon('library'), h('h3', null, 'Próximo exercício')),
+                    h('strong', null, nextName ?? 'Fim da sessão'));
+            } else {
+                const figure = exercise.poseKeyframes ? avatar(exercise, 230) : null;
+                if (figure) cleanups.push(figure.destroy);
+                movement = h('section', { class: 'card coach-workout-movement' },
+                    h('div', { class: 'coach-workout-card-title' }, coachIcon('library'), h('h3', null, figure ? 'Demonstração' : 'Como executar'),
+                        set.reps ? h('span', { class: 'coach-detail-tag' }, 'Meta: ' + set.reps + ' reps') : null),
+                    figure?.el, text(exercise.instrucao), camera?.toggle, camera?.host);
+            }
+            body.append(hero, h('div', { class: 'coach-workout-grid' }, timerCard, movement), exit, actions);
         }
-        body.append(hero, h('div', { class: 'coach-workout-grid' }, timerCard, movement),
-            h('div', { class: 'coach-workout-exit' },
-                button('Encerrar treino', summary), button('Senti dor — interromper', () => { pain = true; summary(); })),
-            h('div', { class: 'coach-workout-actions' },
-                !rest ? button('Pular bloco', () => advance(false)) : null,
-                button(rest ? 'Próximo bloco' : 'Confirmar bloco feito', () => advance(true), true)));
         root.scrollTop = 0;
+        // Modo automático: cada bloco começa pela contagem e cada descanso já corre. Depois de retomar um treino, espera o primeiro toque.
+        if (auto && autoReady && remaining > 0) start();
+        autoReady = true;
     }
     if (inSummary) summary(); else render();
     persist();
     window.addEventListener('pagehide', persist);
-    return () => { window.removeEventListener('pagehide', persist); stop();closeCamera();persist();cleanup();try{window.speechSynthesis?.cancel();}catch{} };
+    return () => { window.removeEventListener('pagehide', persist); stop();cancelCountdown();closeCamera();persist();cleanup();try{window.speechSynthesis?.cancel();}catch{} };
 }
 export function progressScreen(root: HTMLElement): void { const p = page(root, 'Evolução'); const { plan,archives,metrics } = loadCoach();
 const freeHistory = listHistory().filter(entry => entry.coachOrigin === 'routine' || entry.coachOrigin === 'practice');
@@ -693,4 +870,4 @@ export function dataScreen(root: HTMLElement): void { const p = page(root, 'Conf
         } })(); } } }); const routineFile=h('input',{type:'file',accept:'.json,application/json',on:{change:()=>{void(async()=>{try{const f=routineFile.files?.[0];if(!f||f.size>200000)throw new Error('Arquivo inválido');const obj=JSON.parse(await f.text());if(obj.version!==1||!validRoutine(obj.routine))throw new Error('Rotina inválida');const data=loadCoach();saveCoach({...data,routines:[...data.routines,{...obj.routine,id:crypto.randomUUID()}]});msg.textContent='Rotina importada.';}catch(e){msg.textContent=(e as Error).message;}})();}}});p.append(text('Os dados do Coach ficam no navegador. Exporte backups para preservar seu plano. O arquivo pode conter seu perfil, medidas e relatos de dor. Guarde-o em um local privado.'), button('Exportar backup do Coach', () => download('movemove-coach.json', exportCoach())), label('Importar backup', file),label('Importar rotina',routineFile),button('Exportar histórico CSV',()=>{const d=loadCoach();const rows=[['data','origem','blocos','total','repeticoes','segundos'],...[...(d.archives??[]),...(d.plan?[d.plan]:[])].flatMap(p=>p.days.filter(x=>x.result).map(x=>[x.date,x.result!.source,x.result!.completed,x.result!.total,x.result!.reps,x.result!.seconds]))];download('historico-coach.csv',rows.map(x=>x.join(';')).join('\n'),'text/csv');}),button('Exportar plano sem perfil',()=>{const p=loadCoach().plan;if(p)download('plano-rotinas.json',JSON.stringify({version:1,days:p.days.map((d,i)=>({day:i+1,routine:d.routine}))},null,2));}), button('Apagar dados do Coach', () => { if (confirm('Apagar planos, rotinas, medidas, sessões do Coach e treinos em andamento? As demais atividades do MoveMove permanecem.')) {
     saveCoach({ plan: null, routines: [] });clearCoachHistory();try{localStorage.removeItem(scheduledCheckpoint);localStorage.removeItem(freeCheckpoint);}catch{}
     navigate('/coach');
-} }), msg, offlineSettings()); }
+} }), msg, h('section', { class: 'card coach-stack' }, h('h2', { class: 'h2' }, 'Detectores de câmera'), text('Teste cada movimento com a câmera ligada e registre se a contagem funcionou.'), button('Testar detectores', () => navigate('/coach/lab'))), offlineSettings()); }

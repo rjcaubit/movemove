@@ -11,6 +11,17 @@ const paths = {
     clock: 'M12 7v5l4 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',
     mark: 'm3 14 5-7 4 6 5-8 4 5',
     filter: 'M4 7h16M7 12h10m-7 5h4',
+    camera: 'M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+    cameraOff: 'M3 3l18 18 M9.5 6l1-2h3L15 6h3a2 2 0 0 1 2 2v8 M6 6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h11 M9.6 9.6a3.5 3.5 0 0 0 4.8 4.8',
+    close: 'M6 6l12 12M18 6L6 18',
+    play: 'M8 5.5v13l10-6.5z',
+    pause: 'M8 5v14M16 5v14',
+    check: 'm5 12.5 4.5 4.5L19 7.5',
+    skip: 'M6 5v14l9-7z M18 5v14',
+    voice: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M6 11a6 6 0 0 0 12 0 M12 17v4',
+    layout: 'M4 5h16v14H4z M4 12h16 M12 12v7',
+    auto: 'M13 2 4 14h7l-1 8 9-12h-7z',
+    lab: 'M9 3h6 M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3 M8 15h8',
 } as const;
 
 export type CoachIcon = keyof typeof paths;
@@ -34,7 +45,7 @@ function brand(): HTMLElement {
 }
 
 export function coachShell(path: string, main: HTMLElement): HTMLElement {
-    const session = /^\/coach\/(treino|livre)(\/|$)/.test(path);
+    const session = /^\/coach\/(treino|livre|lab)(\/|$)/.test(path);
     main.classList.add('coach-main');
     if (session) return h('div', { class: 'coach-shell coach-shell-session' }, main);
     const nav = h('nav', { class: 'coach-navigation', 'aria-label': 'Navegação do Coach' },

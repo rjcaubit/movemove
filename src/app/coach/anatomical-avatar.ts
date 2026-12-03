@@ -67,7 +67,7 @@ export async function createAnatomicalAvatar(asset: AnatomicalAsset, name: strin
         throw error;
     }
     const scene = new Scene();
-    scene.background = new Color('#101c23');
+    scene.background = new Color('#1e1b18');
     const center = bounds.getCenter(new Vector3());
     const radius = Math.max(bounds.getSize(new Vector3()).length() * .75, .01);
     scene.add(model, new HemisphereLight(0xffffff, 0x526b73, 2));

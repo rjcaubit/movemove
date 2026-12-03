@@ -6,7 +6,7 @@ import { COACH_ANIMATIONS, type CoachExercise as Exercise } from './catalog.ts';
 function movementGuide(exercise: Exercise, size: number, compact: boolean) {
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const figure = createFigure(exercise.poseKeyframes, {
-        size, stroke: compact ? 4 : 6, color: '#176858',
+        size, stroke: compact ? 4 : 6, color: '#f4eee7',
         animate: compact && !reducedMotion,
         animations: COACH_ANIMATIONS,
     });

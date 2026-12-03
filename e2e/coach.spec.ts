@@ -185,7 +185,7 @@ test('Coach: câmera negada permite continuar no modo manual', async ({ page }) 
   await page.getByRole('checkbox', { name: 'Com câmera', exact: true }).check();
   await page.getByRole('button', { name: 'Iniciar treino', exact: true }).click();
   await expect(page).toHaveURL(/#\/coach\/treino\/day-1$/);
-  await expect(page.getByText('Câmera indisponível. Você pode desligá-la e continuar manualmente.')).toBeVisible({ timeout: 35_000 });
+  await expect(page.getByText('Permissão da câmera negada. Libere a câmera para este site no navegador ou continue manualmente.')).toBeVisible({ timeout: 35_000 });
   expect(await page.evaluate(() => localStorage.getItem('test.camera-requested'))).toBe('yes');
   await page.getByRole('button', { name: 'Desligar câmera' }).click();
   await page.getByLabel('Repetições realmente feitas').fill('5');
@@ -206,4 +206,42 @@ test('Coach: exclusão continua válida depois de reabrir a página', async ({ p
   await expect(page.getByRole('button', { name: 'Criar meu plano' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Criar meu plano' })).toBeVisible();
+});
+
+test('Coach: plano gerado repete séries e o treino percorre série, pausa e bloco', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/app/#/coach');
+  await page.getByRole('button', { name: 'Criar meu plano' }).click();
+  for (const day of ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']) await page.getByLabel(day, { exact: true }).check();
+  await page.getByLabel('Tenho 18 anos ou mais', { exact: false }).check();
+  await page.getByRole('button', { name: 'Gerar e revisar plano' }).click();
+  await page.getByRole('button', { name: 'Ativar plano' }).click();
+  await page.locator('.coach-day.today').click();
+  const exercises = page.getByRole('list', { name: 'Sequência de exercícios' });
+  await expect(exercises.getByText(/^2× \d+ s$/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Iniciar treino', exact: true }).click();
+  // Modo automático ligado por padrão: a contagem 3-2-1 aparece antes do cronômetro.
+  await expect(page.getByRole('button', { name: 'Modo automático ligado' })).toBeVisible();
+  await expect(page.locator('.coach-countdown')).toBeVisible();
+  // Aquecimento é 1 série; pula para chegar ao primeiro bloco com séries.
+  await page.getByRole('button', { name: 'Pular bloco' }).click();
+  await page.getByRole('button', { name: 'Próximo bloco' }).click();
+  await expect(page.getByText('Série 1 de 2')).toBeVisible();
+  await page.getByLabel('Repetições realmente feitas').fill('4');
+  await page.getByRole('button', { name: 'Série feita' }).click();
+  await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
+  await page.getByRole('button', { name: 'Próxima série' }).click();
+  await expect(page.getByText('Série 2 de 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirmar bloco feito' })).toBeVisible();
+});
+
+test('Coach: laboratório de detectores lista movimentos e registra veredito', async ({ page }) => {
+  await page.goto('/app/#/coach/lab');
+  await expect(page.getByRole('heading', { name: 'Testar detectores' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navegação do Coach' })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Movimento para testar' }).selectOption('agachamento');
+  await expect(page.getByText(/^detector \w+$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Falhou' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /^Agachamento: falhou/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Exportar JSON' })).toBeEnabled();
 });

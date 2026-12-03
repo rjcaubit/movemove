@@ -38,6 +38,8 @@ curl -sI https://move.mundocapi.com/app/ | head -1
 - **Voz do app = MP3 pré-gerado** (Francisca neural +25%, `public/voice/francisca-25/`). Frases vivem em `src/app/services/voiceLines.ts`; **mudou frase ou catálogo → rodar `npm run voz`** (precisa `edge-tts` + `ffmpeg`). Frase sem MP3 cai sozinha na voz do navegador.
 - **`?debug=1` no app:** na tela de treino, `p` pula a preparação, `r` = rep boa, `s` = rep rasa, `h` = alterna prancha, `n` = próxima fase. `?games=1` abre o módulo de jogos direto.
 - **`?debug=1`** ativa keyboard fallback + painel debug + `__movemoveDebug` no `window`. Suporte a `?seed=N`, `?demo=1`, `?landscape=1`/`?portrait=1`, `?dance=check`.
+- **Identidade visual "Brasa"** (`docs/design/IDENTIDADE.md`): tokens `--mv-*` em `src/app/coach/coach.css`, fontes Barlow self-hosted em `public/fonts/` (CSP `default-src 'self'`: nada de Google Fonts). Landing usa os mesmos valores em `src/landing/coach-landing.css`. Treino guiado tem dois layouts (palco × cards) escolhidos por `localStorage['mm2.coach.stage']`; é período de comparação.
+- **Treino guiado:** séries por bloco (`SetSpec.series`, pausa = descanso da rotina), modo automático com contagem 3-2-1-Vai (`mm2.coach.auto`, ligado por padrão) e voz local (`mm2.coach.voice`). `#/coach/lab` testa cada detector e exporta `movemove-detectores.json`.
 - **Catalog Lingui ainda em identity fallback** (`{}`) — strings retornam o próprio msgid. Quando compilar `pt-BR.po`, atualizar `src/i18n/strings.ts`.
 
 ## Documentação canônica do projeto

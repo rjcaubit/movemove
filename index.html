@@ -4,22 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
-    <meta name="theme-color" content="#101a14" />
+    <meta name="theme-color" content="#151311" />
     <title>MoveMove Coach | Treine com um plano</title>
-    <meta name="description" content="Monte seu plano de treino de 30 dias, pratique com guias em português e acompanhe sua evolução no MoveMove Coach." />
+    <meta name="description" content="Monte seu plano de treino de 30 dias, treine guiado pela câmera e acompanhe sua evolução no MoveMove Coach, direto no navegador." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/landing/coach-landing.css" />
   </head>
   <body>
     <header class="masthead">
       <div class="site-header wrap">
         <a class="brand" href="/" aria-label="MoveMove Coach, início">
-          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m3 14 5-7 4 6 5-8 4 5" /></svg></span>
           <span>MoveMove <span class="brand-product">Coach</span></span>
         </a>
         <nav aria-label="Navegação principal">
           <a class="nav-section" href="#como-funciona">Como funciona</a>
-          <a class="nav-section" href="/app/#/coach/exercicios">Exercícios</a>
+          <a class="nav-section" href="#exercicios">Exercícios</a>
           <a class="nav-section" href="#perguntas">Perguntas</a>
         </nav>
         <a class="button button-outline header-button" href="/app/#/coach">Abrir Coach</a>
@@ -27,60 +28,82 @@
     </header>
 
     <main>
-      <div class="masthead">
-        <section class="hero wrap" aria-labelledby="hero-title">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap hero-grid">
           <div class="hero-copy">
-            <p class="hero-label">Treino guiado no navegador</p>
-            <h1 id="hero-title">Treine com<br /><em>um plano.</em></h1>
-            <p class="hero-description">Crie um plano de 30 dias para o seu objetivo, pratique com guias em português e acompanhe sua evolução.</p>
+            <h1 id="hero-title">Treine com<br />um plano.</h1>
+            <p class="hero-description">Um ciclo de 30 dias para o seu objetivo, treino guiado pela câmera e cada sessão registrada. No navegador, sem instalar nada.</p>
             <div class="hero-actions">
               <a class="button button-primary" href="/app/#/coach/perfil">Montar meu plano</a>
               <a class="text-link hero-link" href="/app/#/coach/exercicios">Explorar exercícios</a>
             </div>
+            <ul class="hero-facts">
+              <li>Treino em casa</li>
+              <li>Do iniciante ao Expert</li>
+              <li>Câmera opcional</li>
+            </ul>
           </div>
           <div class="hero-visual">
-            <img class="hero-photo" src="/coach/landing-training.webp" width="1536" height="1024" alt="Mulher treinando com um halter em um estúdio" fetchpriority="high" />
-            <figure class="plan-preview">
-              <figcaption>Exemplo de plano</figcaption>
-              <div class="preview-heading"><strong>Sua semana</strong><span>3 sessões</span></div>
-              <ol class="preview-days">
-                <li class="training-day"><span>Seg</span><strong>Treino</strong></li>
-                <li><span>Ter</span><strong>Pausa</strong></li>
-                <li class="training-day"><span>Qua</span><strong>Treino</strong></li>
-                <li><span>Qui</span><strong>Pausa</strong></li>
-                <li class="training-day"><span>Sex</span><strong>Treino</strong></li>
-              </ol>
+            <figure class="stage-preview" aria-label="Tela de treino do Coach: câmera em tela cheia com cronômetro e repetições">
+              <img class="hero-photo" src="/coach/landing-training.webp" width="1536" height="1024" alt="Mulher treinando com um halter em um estúdio" fetchpriority="high" />
+              <div class="sp-top">
+                <span class="sp-icon" aria-hidden="true"></span>
+                <span class="sp-block">Bloco 3 de 8</span>
+                <span class="sp-bar" aria-hidden="true"><b></b></span>
+              </div>
+              <p class="sp-hint">Repetição 9 detectada.</p>
+              <div class="sp-bottom">
+                <strong class="sp-name">Agachamento <em>meta 12 reps</em></strong>
+                <div class="sp-readout">
+                  <span class="sp-time">0:42<small>tempo do bloco</small></span>
+                  <span class="sp-reps"><b>9</b><small>reps</small></span>
+                </div>
+                <span class="sp-cta">Confirmar bloco feito</span>
+              </div>
             </figure>
           </div>
-        </section>
-        <div class="hero-facts wrap">
-          <span>Treino em casa</span>
-          <span>Do iniciante ao Expert</span>
-          <span>Câmera opcional</span>
         </div>
-      </div>
+      </section>
 
-      <section class="features wrap" id="como-funciona" aria-labelledby="features-title">
+      <section class="steps wrap" id="como-funciona" aria-labelledby="steps-title">
         <div class="section-intro">
-          <h2 id="features-title">Do plano à prática.</h2>
-          <p>Organize seu treino, encontre os movimentos e registre o que fez em cada sessão.</p>
+          <h2 id="steps-title">Do plano à prática.</h2>
+          <p>Três passos, sempre na mesma ordem: você monta o plano, treina com o guia e revê o que fez.</p>
         </div>
-        <div class="feature-grid">
-          <article class="feature feature-plan">
-            <h3>Planeje sua semana</h3>
-            <p>Escolha objetivo, nível, dias e tempo disponível. Confira o plano antes de ativar.</p>
+        <ol class="step-list">
+          <li>
+            <span class="step-number" aria-hidden="true">1</span>
+            <h3>Monte o plano</h3>
+            <p>Objetivo, nível, dias e minutos disponíveis. O ciclo alterna esforço e recuperação e você revisa antes de ativar.</p>
             <a class="text-link" href="/app/#/coach/perfil">Criar um plano</a>
-          </article>
-          <article class="feature feature-library">
-            <h3>Monte seu repertório</h3>
-            <p>Encontre exercícios de força, cardio, core, mobilidade e yoga por nível e equipamento.</p>
-            <a class="text-link" href="/app/#/coach/exercicios">Ver a biblioteca</a>
-          </article>
-          <article class="feature feature-progress">
-            <h3>Acompanhe sua evolução</h3>
-            <p>Revise suas sessões, repetições e tempo de treino. Veja o que já concluiu no seu ciclo.</p>
+          </li>
+          <li>
+            <span class="step-number" aria-hidden="true">2</span>
+            <h3>Treine com o guia</h3>
+            <p>Demonstração do movimento, cronômetro e contagem de repetições pela câmera nos exercícios que têm detector.</p>
+            <a class="text-link" href="/app/#/coach/rotinas">Ver rotinas</a>
+          </li>
+          <li>
+            <span class="step-number" aria-hidden="true">3</span>
+            <h3>Acompanhe</h3>
+            <p>Sessões, repetições e tempo ativo ficam registrados. O plano se ajusta ao que você relatar de esforço.</p>
             <a class="text-link" href="/app/#/coach/evolucao">Ver evolução</a>
-          </article>
+          </li>
+        </ol>
+      </section>
+
+      <section class="library" id="exercicios" aria-labelledby="library-title">
+        <div class="wrap library-inner">
+          <div class="section-intro">
+            <h2 id="library-title">Para o que você tem em casa.</h2>
+            <p>Peso do corpo, cadeira, parede, elástico, barra, paralelas ou halteres. Filtre por nível, grupo muscular e equipamento.</p>
+            <a class="button button-outline" href="/app/#/coach/exercicios">Ver a biblioteca</a>
+          </div>
+          <ul class="exercise-cloud" aria-label="Alguns exercícios da biblioteca">
+            <li>Agachamento</li><li>Flexão inclinada</li><li>Prancha alta</li><li>Afundo</li><li>Ponte de glúteo</li><li>Barra fixa</li>
+            <li>Paralelas</li><li>Elevação de panturrilha</li><li>Rotação de tronco</li><li>Hollow hold</li><li>Supino com halteres</li>
+            <li>Terra romeno</li><li>Cachorro olhando para baixo</li><li>Joelho alto</li><li>Chute frontal cruzado</li><li>Dead bug</li>
+          </ul>
         </div>
       </section>
 
@@ -101,6 +124,13 @@
               <p>Os dados do Coach ficam no navegador. Você pode exportar um backup em Configurações.</p>
             </details>
           </div>
+        </div>
+      </section>
+
+      <section class="final wrap" aria-labelledby="final-title">
+        <div class="final-band">
+          <h2 id="final-title">Seu plano de 30 dias leva um minuto.</h2>
+          <a class="button button-primary" href="/app/#/coach">Começar agora</a>
         </div>
       </section>
     </main>

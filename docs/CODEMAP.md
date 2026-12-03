@@ -42,12 +42,13 @@ movemove/
 │  ├─ ARCHITECTURE.md            # camadas, comunicação, runtime
 │  ├─ CHANGELOG.md
 │  ├─ movimentos.md              # catálogo de movimentos detectáveis + pictogramas
+│  ├─ design/IDENTIDADE.md       # identidade visual "Brasa": tokens, tipografia, palco × cards, regras de câmera
 │  └─ sdd/ISSUE_{n}/             # specs SDD
 ├─ src/
 │  ├─ main.ts                    # bootstrap do app (startMoveMove)
 │  ├─ app/                       # App principal (TS/DOM, sem Phaser)
 │  │  ├─ main.ts                 # shell Coach + roteador; ?games=1 abre jogos
-│  │  ├─ app.css                 # tokens de design (Sora, paleta verde-escuro Coach)
+│  │  ├─ app.css                 # tokens do app base (Sora, usado pelo módulo legado de jogos)
 │  │  ├─ router.ts / state.ts    # rotas por hash; estado em memória entre telas
 │  │  ├─ games.ts                # camada #game-layer que sobe/derruba o Phaser
 │  │  ├─ coach/                  # MoveMove Coach — módulo de treino guiado
@@ -62,10 +63,12 @@ movemove/
 │  │  │  ├─ anatomical-avatar.ts # renderizador do avatar anatômico (canvas WebGL)
 │  │  │  ├─ avatar-assets.ts     # assets visuais do avatar (geometrias, cores por grupo muscular)
 │  │  │  ├─ live-camera.ts       # LiveCamera — contador de reps por câmera em tempo real
+│  │  │  ├─ lab.ts               # Testar detectores (#/coach/lab): câmera ao vivo, métricas, vereditos e exportação
+│  │  │  ├─ beeps.ts             # bipes da contagem 3-2-1-Vai e do fim do tempo (Web Audio, sem arquivos)
 │  │  │  ├─ chrome.ts            # coachHeading, coachIcon, layout shell Coach
 │  │  │  ├─ screens.ts           # telas Coach: Hoje, Meu Plano, Rotinas, Exercícios, Evolução
 │  │  │  ├─ offline-settings.ts  # configurações offline (modelo, qualidade, permissões)
-│  │  │  └─ coach.css            # estilos Coach (--coach-bg, --coach-accent, grid sidebar)
+│  │  │  └─ coach.css            # identidade "Brasa" (--mv-*; Barlow; shell, telas e palco de treino) → docs/design/IDENTIDADE.md
 │  │  ├─ services/               # lógica agnóstica de plataforma (porta p/ React Native)
 │  │  │  ├─ catalog.ts           # 18 exercícios legado (base do Coach)
 │  │  │  ├─ generateWorkout.ts   # generateWorkout(options, seed) — regra local, trocável por IA
@@ -134,7 +137,7 @@ movemove/
 │     ├─ kenney_desert/          # background pack
 │     ├─ bg/                     # backgrounds custom
 │     ├─ audio/                  # MIDI tracks + SFX
-│     ├─ fonts/                  # VT323 e similares
+│     ├─ fonts/                  # Barlow + Barlow Condensed (woff2, OFL) do Coach e da landing; VT323 dos jogos
 │     └─ sounds/                 # SFX tradicionais
 ├─ e2e/                          # Playwright
 │  ├─ mm2-app.spec.ts            # treino ponta a ponta + desafio entre 2 contextos

@@ -60,7 +60,7 @@ export function createFigure(key: string, opts: { size?: number; color?: string;
   // Traço ~4px na tela, independente do tamanho do SVG.
   let stroke = ((opts.stroke ?? 4) * box.w) / size;
   let color = opts.color ?? '#14181d';
-  const props = s('g', { fill: 'none', stroke: '#798f89', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'aria-hidden': 'true' });
+  const props = s('g', { fill: 'none', stroke: '#8a7f73', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'aria-hidden': 'true' });
   const equipment = s('g', { fill: 'none', stroke: '#79562f', 'stroke-width': 3, 'stroke-linecap': 'round', 'aria-hidden': 'true' });
   const farG = s('g', { fill: 'none', 'stroke-width': stroke, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.35 });
   const nearG = s('g', { fill: 'none', 'stroke-width': stroke, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });

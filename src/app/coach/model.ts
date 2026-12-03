@@ -22,7 +22,11 @@ export interface SetSpec {
     exerciseId: string;
     seconds: number;
     reps?: number;
+    /** Séries do bloco (1–6). Cada série repete `seconds`/`reps`, com o descanso da rotina entre elas. */
+    series?: number;
 }
+export const MAX_SERIES = 6;
+export const setSeries = (s: SetSpec): number => s.series ?? 1;
 export interface Routine {
     id: string;
     title: string;
@@ -69,7 +73,11 @@ export function validProfile(x: unknown, allowRetired = false): x is Profile {
     return !!p && Object.hasOwn(GOALS, p.goal) && Object.hasOwn(LEVELS, p.level) && Array.isArray(p.weekdays) && p.weekdays.length > 0 && p.weekdays.length <= 7 && new Set(p.weekdays).size === p.weekdays.length && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && Number.isInteger(p.minutes) && p.minutes >= 5 && p.minutes <= 60 && Array.isArray(p.equipment) && p.equipment.every(e => Object.hasOwn(EQUIP_LABEL,e)) && typeof p.lowImpact === 'boolean' && Array.isArray(p.excluded) && p.excluded.every(id => typeof id === 'string' && id.length <= 100 && (allowRetired || !!getExercise(id))) && validDate(p.start) && (p.secondaryGoals===undefined||Array.isArray(p.secondaryGoals)&&p.secondaryGoals.every(g=>Object.hasOwn(GOALS,g))) && (p.split===undefined||['auto','full','upper-lower'].includes(p.split)) && (p.movementLevels===undefined||p.movementLevels!==null&&typeof p.movementLevels==='object'&&Object.entries(p.movementLevels).every(([id,level])=>id.length <= 100 && (allowRetired || !!getExercise(id)) && Object.hasOwn(LEVELS,level)));
 }
 export function eligible(p: Profile, includeManual=true): Exercise[] { return CATALOG.filter(e => (e.equipamento === 'nenhum' || p.equipment.includes(e.equipamento)) && (!p.lowImpact || isLowImpact(e.id)) && !p.excluded.includes(e.id) && !e.practiceOnly && (includeManual||!e.manualOnly) && (e.minLevel===undefined||Object.keys(LEVELS).indexOf(p.level)>=e.minLevel) && (!(['beginner','basic'].includes(p.movementLevels?.[e.id]??p.level)) || !ADVANCED.has(e.id))); }
-export function duration(r: Routine): number { return r.sets.reduce((n, s) => n + s.seconds, 0) + Math.max(0, r.sets.length - 1) * r.rest; }
+/** Duração total em segundos: cada bloco soma suas séries e as pausas entre elas; entre blocos entra o descanso da rotina. */
+export function duration(r: Routine): number { return r.sets.reduce((n, s) => n + blockDuration(s, r.rest), 0) + Math.max(0, r.sets.length - 1) * r.rest; }
+export function blockDuration(s: SetSpec, rest: number): number { const n = setSeries(s); return s.seconds * n + (n - 1) * rest; }
+/** Séries por bloco principal no plano gerado: quem está começando faz 2; intermediário e avançado, 3. */
+export function seriesFor(level: CoachLevel): number { return level === 'beginner' || level === 'basic' ? 2 : 3; }
 function orderedPool(pool: Exercise[], p: Profile, index: number): Exercise[] {
     const target = p.goal === 'mobility' ? 'alongar' : p.goal === 'fitness' || p.goal === 'weight' ? 'cardio' : 'forca';
     const group = p.goal === 'core' ? 'core' : index % 2 === 0 ? 'pernas' : 'bracos';
@@ -100,7 +108,8 @@ export function generatePlan(p: Profile): Plan {
         const r: Routine = { id: `routine-${trainingIndex % 2}`, title: p.goal === 'mobility' ? 'Mobilidade' : `Treino ${trainingIndex % 2 === 0 ? 'A' : 'B'}`, rest: timing.rest, sets };
         const warm = pool.find(e => e.id === 'rotacao-tronco') ?? pool.find(e => e.objetivo.includes('aquecer'));
         const cool = pool.find(e => e.id === 'alongamento-lateral') ?? pool.find(e => e.objetivo.includes('alongar'));
-        const spec = (e: Exercise, seconds: number): SetSpec => ({ exerciseId: e.id, seconds, ...(e.tipo === 'reps' ? { reps: Math.max(1, Math.floor(seconds * 1000 / e.ritmoMs * 0.7)) } : {}) });
+        const spec = (e: Exercise, seconds: number, series = 1): SetSpec => ({ exerciseId: e.id, seconds, ...(e.tipo === 'reps' ? { reps: Math.max(1, Math.floor(seconds * 1000 / e.ritmoMs * 0.7)) } : {}), ...(series > 1 ? { series } : {}) });
+        const series = seriesFor(p.level);
         if (warm)
             sets.push(spec(warm, 30));
         const main = sorted.filter(e => e.id !== warm?.id && e.id !== cool?.id);
@@ -112,7 +121,7 @@ export function generatePlan(p: Profile): Plan {
             continue;
         }
         const choices = focused.length ? focused : main.length ? main : sorted;
-        const cap = Math.min(12, Math.max(1, Math.floor((p.minutes * 60 - 60) / (timing.work + timing.rest))));
+        const cap = Math.min(12, Math.max(1, Math.floor((p.minutes * 60 - 60) / ((timing.work + timing.rest) * series))));
         // Alternate movement groups where possible, avoiding repeated consecutive sets.
         const used = new Set<string>();
         const preferredGroups = ['pernas', 'bracos', 'core', 'corpo'];
@@ -121,9 +130,9 @@ export function generatePlan(p: Profile): Plan {
             if (used.size === choices.length)
                 used.clear();
             const e = choices.find(x => !used.has(x.id) && x.grupo.some(g => g === group)) ?? choices.find(x => !used.has(x.id)) ?? choices[0];
-            const next = spec(e, timing.work);
+            const next = spec(e, timing.work, series);
             const reserve = cool ? 30 + r.rest : 0;
-            if (duration(r) + next.seconds + (sets.length ? r.rest : 0) + reserve > p.minutes * 60)
+            if (duration(r) + blockDuration(next, r.rest) + (sets.length ? r.rest : 0) + reserve > p.minutes * 60)
                 break;
             sets.push(next);
             used.add(e.id);
@@ -140,7 +149,7 @@ export function generatePlan(p: Profile): Plan {
 }
 export function toWorkout(r: Routine, p: Profile): Workout {
     if(!r.sets.every(s=>cameraReady(s.exerciseId)))throw new Error('Esta rotina contém exercícios sem detector. Use o modo manual.');
-    return { id: `coach-${r.id}-${Date.now()}`, seed: Date.now(), createdAt: Date.now(), options: { grupo: 'corpo', objetivo: p.goal === 'mobility' ? 'alongar' : p.goal === 'weight' || p.goal === 'fitness' ? 'cardio' : 'forca', duracao: p.minutes <= 6 ? 5 : p.minutes <= 8 ? 7 : p.minutes <= 12 ? 10 : 15, nivel: p.level === 'advanced' ? 'intenso' : p.level === 'intermediate' ? 'medio' : 'leve', equipamento: p.equipment.includes('cadeira') ? 'cadeira' : p.equipment.includes('tapete') ? 'tapete' : 'nenhum' }, blocks: r.sets.map(s => ({ exerciseId: s.exerciseId, durationMs: s.seconds * 1000, targetReps: getExercise(s.exerciseId)?.tipo==='reps'?(s.reps??Math.max(1,Math.floor(s.seconds*1000/getExercise(s.exerciseId)!.ritmoMs*.7))):undefined })), restMs: r.rest * 1000 };
+    return { id: `coach-${r.id}-${Date.now()}`, seed: Date.now(), createdAt: Date.now(), options: { grupo: 'corpo', objetivo: p.goal === 'mobility' ? 'alongar' : p.goal === 'weight' || p.goal === 'fitness' ? 'cardio' : 'forca', duracao: p.minutes <= 6 ? 5 : p.minutes <= 8 ? 7 : p.minutes <= 12 ? 10 : 15, nivel: p.level === 'advanced' ? 'intenso' : p.level === 'intermediate' ? 'medio' : 'leve', equipamento: p.equipment.includes('cadeira') ? 'cadeira' : p.equipment.includes('tapete') ? 'tapete' : 'nenhum' }, blocks: r.sets.flatMap(s => Array.from({ length: setSeries(s) }, () => ({ exerciseId: s.exerciseId, durationMs: s.seconds * 1000, targetReps: getExercise(s.exerciseId)?.tipo==='reps'?(s.reps??Math.max(1,Math.floor(s.seconds*1000/getExercise(s.exerciseId)!.ritmoMs*.7))):undefined }))), restMs: r.rest * 1000 };
 }
 function isFocused(exercise: Exercise, focus: NonNullable<Routine['focus']>): boolean {
     const other = focus === 'bracos' ? 'pernas' : 'bracos';
@@ -171,7 +180,7 @@ export function reschedule(plan: Plan, id: string, date: string): boolean {
     from.status = 'rest';
     return true;
 }
-export function validRoutine(x: unknown, allowRetired = false): x is Routine { const r = x as Routine; return !!r && typeof r.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(r.id) && typeof r.title === 'string' && r.title.length <= 100 && (r.focus === undefined || r.focus === 'bracos' || r.focus === 'pernas') && Number.isInteger(r.rest) && r.rest >= 10 && r.rest <= 180 && Array.isArray(r.sets) && r.sets.length > 0 && r.sets.length <= 60 && r.sets.every(s => !!s && typeof s.exerciseId === 'string' && s.exerciseId.length <= 100 && (allowRetired || !!getExercise(s.exerciseId)) && Number.isInteger(s.seconds) && s.seconds >= 5 && s.seconds <= 180 && (s.reps === undefined || (Number.isInteger(s.reps) && s.reps >= 1 && s.reps <= 100))); }
+export function validRoutine(x: unknown, allowRetired = false): x is Routine { const r = x as Routine; return !!r && typeof r.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(r.id) && typeof r.title === 'string' && r.title.length <= 100 && (r.focus === undefined || r.focus === 'bracos' || r.focus === 'pernas') && Number.isInteger(r.rest) && r.rest >= 10 && r.rest <= 180 && Array.isArray(r.sets) && r.sets.length > 0 && r.sets.length <= 60 && r.sets.every(s => !!s && typeof s.exerciseId === 'string' && s.exerciseId.length <= 100 && (allowRetired || !!getExercise(s.exerciseId)) && Number.isInteger(s.seconds) && s.seconds >= 5 && s.seconds <= 180 && (s.reps === undefined || (Number.isInteger(s.reps) && s.reps >= 1 && s.reps <= 100)) && (s.series === undefined || (Number.isInteger(s.series) && s.series >= 1 && s.series <= MAX_SERIES))); }
 export function validPlan(x: unknown): x is Plan {
     const p = x as Plan;
     if (!p || p.version !== 1 || typeof p.id !== 'string' || !(/^[a-zA-Z0-9_-]{1,100}$/).test(p.id) || !validProfile(p.profile, true) || !Array.isArray(p.days) || p.days.length !== 30)

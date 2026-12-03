@@ -4,6 +4,7 @@ import { coachShell } from './coach/chrome.ts';
 import { h } from './ui/dom.ts';
 import { route, resolve, currentPath, type Cleanup } from './router.ts';
 import { coachHome, profileScreen, planScreen, dayScreen, libraryScreen, exerciseScreen, routineScreen, editorScreen, manualScreen, progressScreen, dataScreen } from './coach/screens.ts';
+import { labScreen } from './coach/lab.ts';
 
 const home = '/coach';
 route(home, coachHome);
@@ -18,6 +19,7 @@ route('/coach/treino/:id', manualScreen);
 route('/coach/livre', manualScreen);
 route('/coach/evolucao', progressScreen);
 route('/coach/dados', dataScreen);
+route('/coach/lab', labScreen);
 
 export function startMoveMove(): void {
   const root = document.getElementById('mm-root');

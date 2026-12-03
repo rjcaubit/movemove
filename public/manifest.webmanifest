@@ -5,8 +5,8 @@
   "lang": "pt-BR",
   "start_url": "/app/#/coach",
   "display": "standalone",
-  "background_color": "#eef0f2",
-  "theme_color": "#eef0f2",
+  "background_color": "#151311",
+  "theme_color": "#151311",
   "icons": [
     {
       "src": "/icons/icon-192.png",

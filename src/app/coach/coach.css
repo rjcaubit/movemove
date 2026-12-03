@@ -1,320 +1,534 @@
+/* MoveMove Coach — identidade "Brasa": grafite quente, acento laranja-brasa, Barlow + Barlow Condensed (self-hosted). */
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/barlow-400.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/barlow-500.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/barlow-600.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/barlow-condensed-500.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/barlow-condensed-600.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/barlow-condensed-700.woff2') format('woff2'); }
+
 .coach-shell {
-    --coach-bg: #f4f6f1;
-    --coach-surface: #fff;
-    --coach-ink: #13221c;
-    --coach-muted: #54665d;
-    --coach-border: #dce5dd;
-    --coach-accent: #d8f871;
-    --coach-dark: #14251e;
-    --mm-ink: var(--coach-ink);
-    --mm-muted: var(--coach-muted);
-    --mm-body: #44574d;
-    --mm-line: var(--coach-border);
-    --mm-line-2: #cfdbd1;
-    --mm-good: #236448;
-    --mm-accent: #438764;
-    --mm-card: var(--coach-surface);
+    --mv-bg: #151311;
+    --mv-surface: #1e1b18;
+    --mv-raised: #282420;
+    --mv-raised-2: #332e29;
+    --mv-line: #353029;
+    --mv-line-2: #47403a;
+    --mv-ink: #f4eee7;
+    --mv-ink-2: #b7ada2;
+    --mv-ink-3: #877d73;
+    --mv-ember: #ff6a3d;
+    --mv-ember-deep: #e5532c;
+    --mv-ember-soft: #ff6a3d24;
+    --mv-on-ember: #1c0d07;
+    --mv-ok: #6fd39b;
+    --mv-warn: #f3b542;
+    --mv-danger: #f07a6a;
+    --mv-display: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+    --mv-text: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mv-r-s: 10px;
+    --mv-r-m: 16px;
+    --mv-r-l: 24px;
+    /* Tokens herdados do app base, remapeados para o tema escuro. */
+    --mm-bg: var(--mv-bg);
+    --mm-card: var(--mv-surface);
+    --mm-ink: var(--mv-ink);
+    --mm-muted: var(--mv-ink-2);
+    --mm-faint: var(--mv-ink-3);
+    --mm-body: #d2c9bf;
+    --mm-line: var(--mv-line);
+    --mm-line-2: var(--mv-line-2);
+    --mm-good: var(--mv-ok);
+    --mm-accent: var(--mv-ember);
     display: grid;
-    grid-template-columns: 224px minmax(0, 1fr);
+    grid-template-columns: 236px minmax(0, 1fr);
     position: relative;
     height: 100%;
     overflow: hidden;
-    background: var(--coach-bg);
-    color: var(--coach-ink);
+    background: var(--mv-bg);
+    color: var(--mv-ink);
+    font-family: var(--mv-text);
+    color-scheme: dark;
 }
+.coach-shell :focus-visible { outline: 3px solid var(--mv-ember); outline-offset: 3px; }
+.coach-shell .num, .coach-shell .coach-timer, .coach-shell .coach-stage-count { font-variant-numeric: tabular-nums; }
+
+/* ---------- Trilho e navegação ---------- */
 .coach-main { grid-column: 2; grid-row: 1; min-height: 0; }
 .coach-rail {
-    grid-column: 1; grid-row: 1; display: flex; flex-direction: column;
-    justify-content: space-between; padding: 30px 19px 22px;
-    background: #fcfdfa; border-right: 1px solid var(--coach-border);
+    grid-column: 1; grid-row: 1; display: flex; flex-direction: column; justify-content: space-between;
+    padding: 26px 16px 20px; background: var(--mv-surface); border-right: 1px solid var(--mv-line);
 }
-.coach-brand { display: flex; gap: 10px; align-items: center; width: max-content; color: inherit; text-decoration: none; padding: 3px 5px; font-size: 18px; line-height: 1; letter-spacing: -.04em; font-weight: 800; }
-.coach-brand small { display: block; margin-top: 5px; color: var(--coach-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; }
-.coach-brand-mark { background: var(--coach-dark); color: var(--coach-accent); display: grid; place-items: center; border-radius: 13px; width: 42px; height: 42px; }
-.coach-navigation { position: absolute; inset: 120px auto auto 19px; width: 186px; display: grid; gap: 6px; }
-.coach-rail-links { display: grid; gap: 4px; border-top: 1px solid var(--coach-border); padding-top: 12px; }
+.coach-brand { display: flex; gap: 11px; align-items: center; width: max-content; color: inherit; text-decoration: none; padding: 2px 6px; font: 700 20px/1 var(--mv-display); letter-spacing: -.01em; }
+.coach-brand small { display: block; margin-top: 4px; color: var(--mv-ember); font: 500 13px/1 var(--mv-display); letter-spacing: .12em; text-transform: uppercase; }
+.coach-brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--mv-ember); color: var(--mv-on-ember); }
+.coach-navigation { position: absolute; inset: 104px auto auto 16px; width: 204px; display: grid; gap: 4px; }
+.coach-rail-links { display: grid; gap: 4px; border-top: 1px solid var(--mv-line); padding-top: 12px; }
 .coach-nav-link {
-    min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px;
-    color: var(--coach-muted); text-decoration: none; font-size: 14px; font-weight: 600;
+    min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--mv-r-s);
+    color: var(--mv-ink-2); text-decoration: none; font-size: 15px; font-weight: 500;
 }
 .coach-nav-link svg { flex: none; }
-.coach-nav-link:hover, .coach-nav-link[aria-current] { background: #e5eee4; color: #184a32; }
+.coach-nav-link:hover { background: var(--mv-raised); color: var(--mv-ink); }
+.coach-nav-link[aria-current] { background: var(--mv-raised); color: var(--mv-ink); box-shadow: inset 3px 0 0 var(--mv-ember); }
 .coach-mobile-top { display: none; }
 
-.coach-page.page {
-    max-width: 1220px; gap: 22px; padding: 34px clamp(20px, 4vw, 56px) 42px;
-    min-width: 0;
-}
+/* ---------- Página e primitivos ---------- */
+.coach-page.page { max-width: 1180px; gap: 22px; padding: 30px clamp(20px, 4vw, 52px) 44px; min-width: 0; }
 .coach-heading { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-height: 52px; }
-.coach-page-title { margin: 0; font-size: clamp(1.85rem, 3.8vw, 2.8rem); line-height: 1.12; letter-spacing: -.057em; font-weight: 800; }
-.coach-heading-date { margin-left: auto; color: var(--coach-muted); font-size: .875rem; font-weight: 500; }
+.coach-page-title { margin: 0; font: 700 clamp(2.2rem, 4.2vw, 3.2rem)/1 var(--mv-display); letter-spacing: -.01em; }
+.coach-heading-date { margin-left: auto; color: var(--mv-ink-2); font-size: .95rem; font-weight: 500; text-transform: lowercase; }
 .coach-back, .coach-utility {
     flex: none; width: 44px; height: 44px; display: grid; place-items: center;
-    border: 1px solid var(--coach-border); color: var(--coach-ink); border-radius: 12px; background: var(--coach-surface);
+    border: 1px solid var(--mv-line-2); color: var(--mv-ink); border-radius: 12px; background: var(--mv-surface);
 }
-.coach-page .card { border: 1px solid var(--coach-border); border-radius: 17px; box-shadow: 0 5px 16px #253f2610; }
-.coach-page .body { font-size: 1rem; line-height: 1.55; margin: 0; }
-.coach-page .h2 { font-weight: 700; line-height: 1.25; }
-.coach-page .btn { border-radius: 11px; font-size: .9rem; font-weight: 700; }
-.coach-page .btn-primary { background: #23553d; color: #fff; }
-.coach-page .btn-secondary { background: #fff; border: 1px solid var(--coach-border); color: #19452f; }
-.coach-page .btn-secondary:hover { background: #edf4ec; }
-.coach-page .btn-primary:hover { background: #1a4531; }
-.coach-shell :focus-visible { outline: 3px solid #51815b; outline-offset: 4px; }
-.coach-page .label { font-size: .875rem; }
-.coach-page .coach-input { background: #fcfdfa; border-color: var(--coach-border); padding: 11px 13px; min-height: 48px; }
-.coach-page details { padding: 14px 16px; border: 1px solid var(--coach-border); background: #fff; }
-.coach-page details summary { color: var(--coach-ink); }
+.coach-back:hover, .coach-utility:hover { background: var(--mv-raised); }
+.coach-page .card { background: var(--mv-surface); border: 1px solid var(--mv-line); border-radius: var(--mv-r-m); box-shadow: none; padding: 18px 20px; }
+.coach-page .body { font-size: 1rem; line-height: 1.55; margin: 0; color: var(--mm-body); }
+.coach-page .h1 { font: 700 2.8rem/1 var(--mv-display); margin: 0; }
+.coach-page .h2 { font: 600 1.45rem/1.15 var(--mv-display); margin: 0; letter-spacing: .005em; }
+.coach-page h3 { font-family: var(--mv-text); }
+.coach-page .label { font-size: .9rem; font-weight: 600; color: var(--mv-ink-2); }
+.coach-page .small, .coach-page small { color: var(--mv-ink-2); }
+.coach-page a { color: var(--mv-ink); text-underline-offset: .2em; }
+.coach-page .btn { height: auto; min-height: 52px; padding: 12px 20px; border-radius: 14px; font: 600 1rem/1.2 var(--mv-text); white-space: normal; }
+.coach-page .btn-primary { background: var(--mv-ember); color: var(--mv-on-ember); }
+.coach-page .btn-primary:hover { background: var(--mv-ember-deep); }
+.coach-page .btn-secondary { background: var(--mv-raised); border: 1px solid var(--mv-line-2); color: var(--mv-ink); }
+.coach-page .btn-secondary:hover { background: var(--mv-raised-2); }
+.coach-page .coach-input {
+    width: 100%; min-width: 0; min-height: 48px; padding: 11px 13px; border: 1px solid var(--mv-line-2); border-radius: 12px;
+    background: var(--mv-raised); color: var(--mv-ink); font: 500 1rem var(--mv-text);
+}
+.coach-page select.coach-input { appearance: auto; }
+.coach-page input[type=checkbox], .coach-page input[type=radio] { accent-color: var(--mv-ember); }
+.coach-page details { padding: 14px 16px; border: 1px solid var(--mv-line); border-radius: var(--mv-r-m); background: var(--mv-surface); }
+.coach-page summary { cursor: pointer; font-weight: 600; color: var(--mv-ink); }
 .coach-page details[open] summary { margin-bottom: 14px; }
-.coach-page .coach-check { min-height: 44px; }
-.coach-page .coach-check input { flex: none; }
-.coach-page a { text-underline-offset: .2em; }
+.coach-page .coach-check { min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: .95rem; }
+.coach-page .coach-check input { flex: none; width: 18px; height: 18px; }
+.coach-page progress { width: 100%; height: 6px; border: 0; border-radius: 6px; overflow: hidden; appearance: none; background: var(--mv-raised-2); }
+.coach-page progress::-webkit-progress-bar { background: var(--mv-raised-2); }
+.coach-page progress::-webkit-progress-value { background: var(--mv-ember); }
+.coach-page progress::-moz-progress-bar { background: var(--mv-ember); }
+.coach-page [role=status] { color: var(--mv-ink-2); }
+.coach-stack { display: flex; flex-direction: column; gap: 12px; }
+.coach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.coach-btn { min-height: 48px; }
+.coach-field { display: flex; flex-direction: column; gap: 6px; }
+.coach-days { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.coach-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--mv-ink-2); font-size: .85rem; }
+.coach-meta b { color: var(--mv-ink); font-weight: 600; }
+.coach-text-link { font-size: .95rem; color: var(--mv-ink); font-weight: 600; width: fit-content; padding: 6px 0; text-decoration-color: var(--mv-ember); }
+.coach-tag { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 10px; border-radius: 999px; background: var(--mv-raised); color: var(--mv-ink-2); font-size: .8rem; font-weight: 600; }
+.coach-tag.is-ember { background: var(--mv-ember-soft); color: var(--mv-ember); }
 
+/* ---------- Hoje ---------- */
 .coach-page .coach-hero {
-    min-height: 330px; overflow: hidden; padding: 44px;
-    display: flex; justify-content: center; align-items: flex-start;
-    border-radius: 22px; color: #fff; background: #13251c
-        linear-gradient(90deg, #11241df0 4%, #11241dbf 40%, #11241d08 77%);
-    background-image: linear-gradient(90deg, #11241df7 3%, #11241de6 25%, #11241d85 51%, #11241d0a 76%), url('/coach/coach-hero.webp');
-    background-position: center, 65% 16%; background-size: cover;
+    position: relative; min-height: 340px; overflow: hidden; padding: 40px; display: flex; align-items: flex-end;
+    border-radius: var(--mv-r-l); color: var(--mv-ink); border: 1px solid var(--mv-line);
+    background: #1a1613 url('/coach/coach-hero.webp') 62% 20% / cover no-repeat;
 }
-.coach-hero-content { display: grid; gap: 18px; max-width: 520px; }
-.coach-hero-content h2 { margin: 0; font-size: clamp(2.4rem, 5vw, 4.5rem); line-height: 1; letter-spacing: -.065em; font-weight: 800; max-width: 10ch; }
-.coach-hero-content .body { color: #e3ede6; max-width: 37ch; text-shadow: 0 1px 4px #15251e; }
-.coach-hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; margin-top: 5px; }
-.coach-page .coach-hero .btn-primary { width: auto; background: var(--coach-accent); color: #172711; padding-inline: 22px; }
-.coach-page .coach-hero .btn-primary:hover { background: #e6ff9f; }
-.coach-hero-link { color: #fff; font-size: .875rem; font-weight: 600; text-decoration: underline; padding: 12px 0; }
-.coach-dashboard-columns { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
-.coach-dashboard-panel { display: grid; align-content: start; gap: 11px; padding: 20px; }
+.coach-page .coach-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #15131166 0%, #151311cc 55%, #151311f5 100%); }
+.coach-hero-content { position: relative; display: grid; gap: 14px; max-width: 560px; }
+.coach-hero-content h2 { margin: 0; font: 700 clamp(2.8rem, 6vw, 5rem)/.95 var(--mv-display); letter-spacing: -.01em; max-width: 12ch; }
+.coach-hero-content .body { color: var(--mv-ink-2); max-width: 40ch; font-size: 1.05rem; }
+.coach-hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 22px; margin-top: 4px; }
+.coach-page .coach-hero .btn-primary { width: auto; padding-inline: 26px; min-height: 54px; }
+.coach-hero-link { color: var(--mv-ink); font-size: .95rem; font-weight: 600; padding: 12px 0; }
+.coach-dashboard-columns { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+.coach-dashboard-panel { display: grid; align-content: start; gap: 10px; padding: 20px; }
 .coach-panel-heading { display: flex; align-items: center; gap: 11px; }
-.coach-panel-heading h2 { margin: 0; font-size: 1rem; font-weight: 700; }
-.coach-tile-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 11px; background: #e9f0e6; color: #305c48; }
-.coach-tile-icon.is-peach { background: #fbead9; color: #85451f; }
-.coach-tile-icon.is-lilac { background: #ede9f8; color: #50418a; }
-.coach-panel-value { font-size: clamp(1.22rem, 2vw, 1.6rem); font-weight: 800; letter-spacing: -.04em; }
-.coach-text-link { font-size: .875rem; color: #24573e; font-weight: 700; width: fit-content; padding: 6px 0; }
-.coach-session-meta { display: flex; align-items: center; gap: 8px; color: var(--coach-muted); }
-.coach-progress-value { color: var(--coach-muted); font-size: .875rem; display: flex; gap: 8px; align-items: baseline; }
-.coach-progress-value strong { color: var(--coach-ink); font-size: 2.1rem; font-weight: 800; line-height: 1; letter-spacing: -.09em; }
-.coach-dashboard-panel progress { height: 8px; border: 0; border-radius: 8px; overflow: hidden; }
-.coach-dashboard-panel progress::-webkit-progress-bar { background: #e5eee4; }
-.coach-dashboard-panel progress::-webkit-progress-value { background: #407759; }
-.coach-dashboard-panel progress::-moz-progress-bar { background: #407759; }
+.coach-panel-heading h2 { margin: 0; font: 600 1.05rem var(--mv-text); color: var(--mv-ink-2); }
+.coach-tile-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--mv-raised); color: var(--mv-ink); }
+.coach-tile-icon.is-peach { background: var(--mv-ember-soft); color: var(--mv-ember); }
+.coach-tile-icon.is-lilac { background: #4c3f6b33; color: #c8b6f2; }
+.coach-tile-icon.is-mint { background: #2f6b4a33; color: var(--mv-ok); }
+.coach-panel-value { font: 700 clamp(1.6rem, 2.4vw, 2.1rem)/1.05 var(--mv-display); }
+.coach-session-meta { display: flex; align-items: center; gap: 8px; color: var(--mv-ink-2); }
+.coach-progress-value { color: var(--mv-ink-2); font-size: .95rem; display: flex; gap: 8px; align-items: baseline; }
+.coach-progress-value strong { color: var(--mv-ink); font: 700 2.6rem/1 var(--mv-display); }
 .coach-discover { display: grid; gap: 13px; }
-.coach-shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-.coach-shortcut { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; color: var(--coach-ink); text-decoration: none; padding: 15px; }
-.coach-shortcut:hover { border-color: #a8c4af; }
-.coach-shortcut small { display: block; margin-top: 4px; color: var(--coach-muted); font-size: .8rem; line-height: 1.4; }
+.coach-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.coach-shortcut { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; color: var(--mv-ink); text-decoration: none; padding: 15px; }
+.coach-shortcut:hover { border-color: var(--mv-line-2); background: var(--mv-raised); }
+.coach-shortcut strong { font-weight: 600; }
+.coach-shortcut small { display: block; margin-top: 3px; color: var(--mv-ink-2); font-size: .82rem; line-height: 1.4; }
 
+/* ---------- Biblioteca ---------- */
 .coach-library-tools { display: grid; gap: 14px; }
 .coach-library-primary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 220px); gap: 10px; }
-@media (max-width: 540px) { .coach-library-primary { grid-template-columns: minmax(0, 1fr); } }
-.coach-search { display: flex; align-items: center; gap: 10px; color: #49685a; background: #fff; border: 1px solid var(--coach-border); border-radius: 14px; padding: 0 13px; }
+.coach-search { display: flex; align-items: center; gap: 10px; color: var(--mv-ink-2); background: var(--mv-raised); border: 1px solid var(--mv-line-2); border-radius: 14px; padding: 0 13px; }
 .coach-search .coach-input { border: 0; background: transparent; padding-inline: 0; }
-.coach-search:focus-within { outline: 2px solid #51815b; }
+.coach-search:focus-within { outline: 2px solid var(--mv-ember); }
 .coach-search .coach-input:focus-visible { outline: none; }
-.coach-chip-list { display: flex; gap: 8px; overflow-x: auto; padding: 2px 3px 6px; }
-.coach-page .coach-chip { min-height: 42px; padding: 7px 15px; font-size: .875rem; white-space: nowrap; border-radius: 999px; border: 1px solid var(--coach-border); background: #fff; color: var(--coach-muted); }
-.coach-page .coach-chip[aria-pressed="true"] { background: #234f3b; color: #fff; border-color: #234f3b; }
+.coach-chip-list { display: flex; gap: 8px; overflow-x: auto; padding: 2px 3px 6px; scrollbar-width: none; }
+.coach-page .coach-chip { min-height: 42px; padding: 7px 15px; font-size: .9rem; font-weight: 500; white-space: nowrap; border-radius: 999px; border: 1px solid var(--mv-line-2); background: var(--mv-surface); color: var(--mv-ink-2); }
+.coach-page .coach-chip[aria-pressed="true"] { background: var(--mv-ink); color: var(--mv-bg); border-color: var(--mv-ink); font-weight: 600; }
 .coach-filters summary { display: flex; gap: 8px; align-items: center; list-style: none; min-height: 26px; }
 .coach-filters summary::-webkit-details-marker { display: none; }
 .coach-filter-fields { display: flex; gap: 8px 16px; flex-wrap: wrap; }
 .coach-filter-fields select { width: auto; max-width: 100%; }
-.coach-result-count { margin: 0; font-size: .875rem; color: var(--coach-muted); }
-.coach-library-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 15px; }
-.coach-page .coach-exercise { margin: 0; min-width: 0; width: 100%; padding: 0; gap: 0; overflow: hidden; align-items: stretch; text-align: left; }
-.coach-page .coach-exercise:hover { border-color: #9bb9a5; }
-.coach-exercise-preview { display: grid; place-items: center; min-height: 124px; padding: 7px;
-    background: radial-gradient(ellipse at 50% 75%, #dcece1, #eff5f0 73%);
-}
-.coach-exercise-preview svg { display: block; width: min(100%,112px); height: auto; }
-.coach-exercise-preview.is-guide svg { width: 28px; color: #49685a; }
-.coach-exercise-copy { display: grid; align-content: start; gap: 5px; padding: 12px; }
-.coach-exercise-copy strong { font-size: .95rem; line-height: 1.3; overflow-wrap: anywhere; }
-.coach-exercise-copy small { font-size: .78rem; line-height: 1.4; }
-.coach-exercise-copy .coach-method { color: #275d42; font-weight: 600; }
+.coach-result-count { margin: 0; font-size: .9rem; color: var(--mv-ink-2); }
+.coach-library-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.coach-page .coach-exercise { margin: 0; min-width: 0; width: 100%; padding: 0; gap: 0; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; text-align: left; color: var(--mv-ink); }
+.coach-page .coach-exercise:hover { border-color: var(--mv-line-2); background: var(--mv-raised); }
+.coach-exercise-preview { display: grid; place-items: center; min-height: 128px; padding: 7px; background: radial-gradient(ellipse at 50% 80%, #3a2a22, var(--mv-raised) 72%); }
+.coach-exercise-preview svg { display: block; width: min(100%, 112px); height: auto; }
+.coach-exercise-preview.is-guide svg { width: 28px; color: var(--mv-ink-3); }
+.coach-exercise-copy { display: grid; align-content: start; gap: 4px; padding: 12px 14px 14px; }
+.coach-exercise-copy strong { font-size: 1rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.coach-exercise-copy small { font-size: .8rem; line-height: 1.4; color: var(--mv-ink-2); }
+.coach-exercise-copy .coach-method { color: var(--mv-ember); font-weight: 600; }
 .coach-empty { margin: 0; grid-column: 1 / -1; }
 
-.coach-plan-page.page { max-width: 900px; }
-.coach-plan-page .coach-calendar { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 8px; }
-.coach-weekday { min-width: 0; text-align: center; font-size: .8rem; color: var(--coach-muted); font-weight: 600; }
-.coach-plan-page .coach-day {
-    min-width: 0; min-height: 68px; border: 1px solid var(--coach-border); border-radius: 11px; background: #fff; color: var(--coach-ink);
-}
-.coach-plan-page .coach-day:hover { border-color: #70a282; }
-.coach-plan-page .coach-day.planned { background: #edf4ec; }
-.coach-plan-page .coach-day.completed { background: #dcefdc; }
-.coach-plan-page .coach-day.partial { background: #fbebd4; }
-.coach-plan-page .coach-day.recovery { color: #617168; }
-.coach-plan-page .coach-day.today { outline: 2px solid #417654; outline-offset: -2px; }
-.coach-plan-page > .btn { justify-self: start; }
-
-.coach-form-page.page { max-width: 720px; }
-.coach-shell-session { grid-template-columns: minmax(0,1fr); }
-.coach-shell-session .coach-main { grid-column: 1; grid-row: 1; }
-.coach-detail-grid { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); gap: 20px; align-items: start; }
-.coach-detail-grid .coach-figure { justify-content: stretch; padding: 14px; }
+/* ---------- Detalhe do exercício ---------- */
+.coach-detail-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 16px; align-items: start; }
+.coach-detail-grid .coach-figure { justify-content: stretch; padding: 12px; }
 .coach-detail-content { display: grid; gap: 14px; }
 .coach-detail-tags { display: flex; flex-wrap: wrap; gap: 7px; }
-.coach-detail-tag { background: #e5efe4; color: #295943; font-size: .8rem; padding: 6px 9px; border-radius: 7px; }
+.coach-detail-tag { display: inline-flex; align-items: center; background: var(--mv-raised); color: var(--mv-ink-2); font-size: .8rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; }
 .coach-detail-actions { display: grid; gap: 8px; }
-.coach-page .coach-guide-stage { background: radial-gradient(#deeae0, #f1f6f1 74%); }
-.coach-page .coach-guide-stage svg { width: min(85%,320px); }
-.coach-page .coach-guide input[type=range] { width: 100%; }
-.coach-page .coach-avatar-controls select { border: 1px solid var(--coach-border); background: #fcfdfa; color: var(--coach-ink); min-height: 42px; }
+.coach-detail-actions .body { font-size: .85rem; }
+.coach-detail-note { border-left: 3px solid var(--mv-ember); padding-left: 12px; display: grid; gap: 5px; }
+.coach-figure { display: flex; justify-content: center; align-items: center; min-height: 220px; }
+.coach-avatar { display: grid; gap: 10px; width: 100%; min-width: 0; }
+.coach-avatar-canvas { display: block; width: 100%; height: auto; object-fit: contain; background: var(--mv-surface); border-radius: var(--mv-r-m); }
+.coach-avatar-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.coach-avatar-controls .coach-btn { width: auto; min-height: 40px; font-size: .85rem; padding: 8px 12px; }
+.coach-avatar-controls select { padding: 8px; border-radius: 8px; border: 1px solid var(--mv-line-2); background: var(--mv-raised); color: var(--mv-ink); min-height: 40px; font: inherit; }
+.coach-avatar label { display: flex; gap: 12px; align-items: center; font-size: 13px; }
+.coach-avatar input[type=range] { flex: 1; min-width: 60px; accent-color: var(--mv-ember); }
+.coach-avatar small { line-height: 1.5; color: var(--mv-ink-2); }
+.coach-guide-stage { display: grid; place-items: center; min-height: 220px; border-radius: var(--mv-r-m); overflow: hidden; background: radial-gradient(ellipse at 50% 70%, #3a2a22 0%, var(--mv-raised) 70%); }
+.coach-guide-stage svg { display: block; width: min(85%, 320px); height: auto; padding: 12px; }
+.coach-guide-compact { display: grid; place-items: center; border-radius: 12px; background: var(--mv-raised); }
+.coach-guide input[type=range] { width: 100%; accent-color: var(--mv-ember); margin: 4px 0; }
+.coach-related { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 16px; }
+.coach-related h3 { font-size: 1rem; line-height: 1.4; margin: 0; }
+.coach-related-link { padding: 10px 12px; border: 1px solid var(--mv-line); border-radius: var(--mv-r-s); color: var(--mv-ink); text-decoration: none; }
+.coach-related-link:hover { background: var(--mv-raised); }
+.coach-related-link small { display: block; color: var(--mv-ink-2); }
 
-@media (max-width: 1120px) {
-    .coach-library-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+/* ---------- Plano e calendário ---------- */
+.coach-plan-page.page { max-width: 900px; }
+.coach-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.coach-weekday { min-width: 0; text-align: center; font-size: .8rem; color: var(--mv-ink-3); font-weight: 600; }
+.coach-plan-page .coach-day {
+    min-width: 0; min-height: 68px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border: 1px solid var(--mv-line); border-radius: 12px; background: var(--mv-surface); color: var(--mv-ink);
 }
+.coach-plan-page .coach-day strong { font: 600 1.2rem/1 var(--mv-display); }
+.coach-plan-page .coach-day span { font-size: .75rem; color: var(--mv-ink-3); }
+.coach-plan-page .coach-day:hover { border-color: var(--mv-line-2); background: var(--mv-raised); }
+.coach-plan-page .coach-day.planned { background: var(--mv-raised); }
+.coach-plan-page .coach-day.planned span { color: var(--mv-ember); }
+.coach-plan-page .coach-day.completed { background: #2f6b4a33; border-color: #2f6b4a66; }
+.coach-plan-page .coach-day.completed span { color: var(--mv-ok); }
+.coach-plan-page .coach-day.partial { background: #8a5a2a33; }
+.coach-plan-page .coach-day.partial span { color: var(--mv-warn); }
+.coach-plan-page .coach-day.recovery { color: var(--mv-ink-3); }
+.coach-plan-page .coach-day.today { outline: 2px solid var(--mv-ember); outline-offset: -2px; }
+.coach-plan-page > .btn { justify-self: start; }
+.coach-form-page.page { max-width: 720px; }
+
+/* ---------- Dia da sessão ---------- */
+.coach-day-page.page { max-width: 950px; }
+.coach-day-overview { display: grid; gap: 14px; padding: 22px 24px; border-radius: var(--mv-r-m); background: var(--mv-surface); border: 1px solid var(--mv-line); }
+.coach-day-overview time { font-size: .95rem; color: var(--mv-ink-2); }
+.coach-day-overview-metrics { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.coach-day-overview-metrics > div { display: flex; align-items: center; gap: 8px; }
+.coach-day-overview-metrics strong { font: 600 1.4rem/1 var(--mv-display); }
+.coach-day-overview-metrics svg { color: var(--mv-ember); }
+.coach-day-state { width: fit-content; padding: 5px 11px; border-radius: 999px; background: var(--mv-raised); color: var(--mv-ink-2); font-size: .8rem; font-weight: 600; }
+.coach-day-dock { display: flex; justify-content: flex-end; align-items: stretch; gap: 10px; }
+.coach-day-dock > .btn { width: auto; min-width: 230px; }
+.coach-day-camera-toggle {
+    min-height: 52px; padding: 0 16px; border: 1px solid var(--mv-line-2); border-radius: 14px; background: var(--mv-surface);
+    color: var(--mv-ink); font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: 10px;
+}
+.coach-day-camera-toggle:has(input:checked) { border-color: var(--mv-ember); background: var(--mv-ember-soft); }
+.coach-day-camera-toggle:has(input:disabled) { opacity: .5; }
+.coach-day-camera-toggle input { width: 18px; height: 18px; }
+.coach-day-camera-note { margin: 0; font-size: .85rem; color: var(--mv-ink-2); text-align: right; }
+.coach-day-dock-back { display: none; }
+.coach-day-sequence { display: grid; gap: 12px; }
+.coach-day-exercises { display: grid; gap: 0; padding: 0; margin: 0; list-style: none; border: 1px solid var(--mv-line); border-radius: var(--mv-r-m); background: var(--mv-surface); overflow: hidden; }
+.coach-page .coach-day-exercise {
+    display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px;
+    min-width: 0; min-height: 84px; padding: 10px 16px 10px 10px; border: 0; border-radius: 0; background: transparent;
+}
+.coach-page .coach-day-exercise + .coach-day-exercise { border-top: 1px solid var(--mv-line); }
+.coach-day-exercise-image { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 12px; background: radial-gradient(ellipse at 50% 80%, #3a2a22, var(--mv-raised) 72%); color: var(--mv-ink-2); }
+.coach-day-exercise-image svg { max-width: 100%; height: auto; }
+.coach-day-exercise-copy { display: grid; gap: 3px; min-width: 0; }
+.coach-day-exercise-order { font: 600 .8rem/1 var(--mv-display); letter-spacing: .08em; text-transform: uppercase; color: var(--mv-ink-3); }
+.coach-day-exercise-copy a, .coach-day-exercise-copy strong { color: var(--mv-ink); font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; width: fit-content; }
+.coach-day-exercise-copy a { text-decoration: none; }
+.coach-day-exercise-copy a:hover { text-decoration: underline; }
+.coach-day-exercise-meta { display: flex; gap: 2px 14px; flex-wrap: wrap; font-size: .85rem; color: var(--mv-ink-2); }
+.coach-day-result { color: var(--mv-ok); font-size: .8rem; font-weight: 600; }
+.coach-day-options { width: 100%; }
+
+/* ---------- Rotinas ---------- */
+.coach-routines-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.coach-routine-card { display: flex; flex-direction: column; gap: 12px; }
+.coach-routine-card h3 { margin: 0; font: 600 1.4rem/1.1 var(--mv-display); }
+.coach-routine-card > .btn { margin-top: auto; }
+.coach-heading > .btn { width: auto; margin-left: auto; }
+
+/* ---------- Treino guiado: comum ---------- */
+.coach-workout-page.page { max-width: 980px; }
+.coach-workout-body { display: grid; gap: 16px; }
+.coach-timer { font: 600 4rem/1 var(--mv-display); text-align: center; letter-spacing: -.01em; }
+.coach-workout-voice { min-height: 36px; padding-inline: 10px; border: 1px solid var(--mv-line-2); color: var(--mv-ink); border-radius: 999px; background: #15131199; font-size: .85rem; }
+.coach-workout-voice input { width: 15px; height: 15px; }
+.coach-workout-summary { display: grid; gap: 14px; }
+.coach-summary-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.coach-summary-metrics > div { display: grid; gap: 4px; padding: 14px 12px; border-radius: 12px; background: var(--mv-raised); overflow-wrap: anywhere; }
+.coach-summary-metrics strong { font: 700 clamp(1.4rem, 4vw, 2rem)/1 var(--mv-display); }
+.coach-summary-metrics span { font-size: .8rem; color: var(--mv-ink-2); }
+.coach-shell-session { grid-template-columns: minmax(0, 1fr); }
+.coach-shell-session .coach-main { grid-column: 1; grid-row: 1; }
+
+/* Modo cards */
+.coach-workout-hero { display: grid; gap: 10px; padding: 20px 24px; border-radius: var(--mv-r-m); background: var(--mv-surface); border: 1px solid var(--mv-line); }
+.coach-workout-hero-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mv-ink-2); font-size: .9rem; font-weight: 600; }
+.coach-workout-hero-tools { display: flex; gap: 8px; align-items: center; }
+.coach-workout-hero h2 { margin: 0; font: 700 clamp(1.8rem, 4vw, 2.6rem)/1.05 var(--mv-display); }
+.coach-workout-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 14px; align-items: start; }
+.coach-workout-timing, .coach-workout-movement { display: grid; gap: 12px; }
+.coach-workout-timing { grid-column: 2; grid-row: 1; }
+.coach-workout-movement { grid-column: 1; grid-row: 1; }
+.coach-workout-card-title { display: flex; align-items: center; gap: 8px; color: var(--mv-ember); }
+.coach-workout-card-title h3 { margin: 0; color: var(--mv-ink); font-size: 1rem; }
+.coach-workout-card-title svg { flex: none; }
+.coach-workout-card-title .coach-detail-tag { margin-left: auto; text-align: center; }
+.coach-workout-movement .coach-guide-stage svg { width: min(82%, 240px); }
+.coach-workout-timing .coach-timer { padding: 16px; border-radius: 14px; background: var(--mv-raised); }
+.coach-camera.cam { position: relative; inset: auto; height: 280px; min-height: 200px; width: 100%; border-radius: 12px; overflow: hidden; background: #0f0d0c; }
+.coach-camera .cam-video, .coach-camera .cam-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.coach-live { position: relative; display: grid; gap: 8px; }
+.coach-live-hint { margin: 0; font-size: .9rem; }
+.coach-workout-exit, .coach-workout-actions { display: flex; gap: 9px; justify-content: flex-end; flex-wrap: wrap; }
+.coach-workout-exit { justify-content: flex-start; }
+.coach-workout-exit .coach-btn, .coach-workout-actions .coach-btn { width: auto; }
+.coach-workout-exit .coach-btn:last-child { color: var(--mv-danger); }
+.coach-workout-actions .btn-primary { min-width: 220px; }
+
+/* ---------- Treino guiado: palco ---------- */
+.coach-workout-page.is-stage.page { max-width: none; padding: 0; gap: 0; height: 100%; min-height: 0; }
+.coach-workout-page.is-stage .coach-heading { display: none; }
+.coach-workout-page.is-stage .coach-workout-body { height: 100%; min-height: 0; }
+.coach-stage { position: relative; display: grid; height: 100%; min-height: 0; overflow: hidden; background: #0f0d0c; color: var(--mv-ink); }
+.coach-stage-media { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.coach-stage-media > * { width: 100%; height: 100%; }
+.coach-stage-media .coach-live { display: block; }
+.coach-stage-media .coach-camera.cam { position: absolute; inset: 0; height: auto; min-height: 0; border-radius: 0; }
+.coach-stage-media .coach-live-hint {
+    position: absolute; left: 14px; top: calc(84px + var(--mm-safe-top)); max-width: calc(100% - 130px); margin: 0;
+    padding: 9px 14px; border-radius: 999px; background: #151311d9; color: var(--mv-ink); font-size: .9rem; font-weight: 500; text-align: left;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.coach-stage-media .coach-avatar, .coach-stage-media .coach-guide-compact { display: block; }
+/* Em retrato o painel inferior cobre ~52% da tela: a demonstração fica centrada na metade de cima. */
+.coach-stage-media .coach-guide-stage { height: 100%; min-height: 0; border-radius: 0; padding: calc(72px + var(--mm-safe-top)) 0 52%; background: radial-gradient(ellipse at 50% 35%, #3d2b22 0%, #1a1614 55%, #0f0d0c 100%); }
+.coach-stage-media .coach-guide-stage svg { width: auto; height: 100%; max-width: 90%; max-height: 640px; padding: 0; }
+.coach-stage-media .coach-avatar-canvas { width: auto; height: 100%; max-width: 100%; margin: 0 auto; background: transparent; border-radius: 0; }
+.coach-stage-media .coach-avatar { position: absolute; inset: 0; grid-template-rows: minmax(0, 1fr) auto; gap: 0; padding: calc(72px + var(--mm-safe-top)) 0 52%; }
+.coach-stage-media .coach-avatar > :first-child { min-height: 0; height: 100%; }
+.coach-stage-media .coach-avatar .coach-guide-stage { padding: 0; }
+.coach-stage-media .coach-avatar-controls, .coach-stage-media .coach-avatar input[type=range], .coach-stage-media .coach-avatar label, .coach-stage-media .coach-avatar small { display: none; }
+.coach-stage-media > p { align-self: center; justify-self: center; width: auto; height: auto; color: var(--mv-ink-2); padding: 0 24px; text-align: center; }
+.coach-camera-host { display: grid; gap: 8px; }
+.coach-camera-host:empty { display: none; }
+.coach-stage-media .coach-camera-host, .coach-stage-media .coach-live { position: relative; display: block; width: 100%; height: 100%; }
+.coach-stage-media .coach-camera-host > .coach-live-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 9px 16px; border-radius: 999px; background: #151311d9; color: var(--mv-ink); }
+.coach-stage-pip {
+    position: absolute; right: 14px; top: calc(76px + var(--mm-safe-top)); z-index: 1; width: 92px; height: 92px; padding: 6px;
+    border-radius: 14px; overflow: hidden; background: #151311cc; border: 1px solid #f4eee72e; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.coach-stage-pip .coach-guide-compact { background: transparent; width: 100%; height: 100%; }
+.coach-stage-pip svg { width: 100%; height: 100%; }
+.coach-stage-bottom .coach-camera-host .body { font-size: .9rem; color: var(--mv-warn); }
+.coach-stage-rest { display: grid; place-content: center; gap: 10px; text-align: center; background: radial-gradient(ellipse at 50% 40%, #2b2420 0%, #0f0d0c 70%); }
+.coach-stage-rest span { color: var(--mv-ink-2); font-size: 1rem; }
+.coach-stage-rest strong { font: 600 2rem/1.1 var(--mv-display); }
+.coach-stage-shade { position: absolute; left: 0; right: 0; pointer-events: none; }
+.coach-stage-shade.is-top { top: 0; height: 160px; background: linear-gradient(#0f0d0cd9, #0f0d0c00); }
+.coach-stage-shade.is-bottom { bottom: 0; height: 56%; background: linear-gradient(#0f0d0c00, #0f0d0cbf 40%, #0f0d0cf7 100%); }
+.coach-stage-top {
+    position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center; gap: 12px; padding: calc(12px + var(--mm-safe-top)) 14px 0;
+}
+.coach-stage-progress { display: grid; gap: 7px; min-width: 0; }
+.coach-stage-progress span { font: 600 .9rem/1 var(--mv-display); letter-spacing: .1em; text-transform: uppercase; color: var(--mv-ink-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coach-stage-progress progress { height: 4px; background: #f4eee740; }
+.coach-stage-progress progress::-webkit-progress-bar { background: #f4eee740; }
+.coach-stage-tools { display: flex; gap: 8px; align-items: center; }
+.coach-stage-icon {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--mv-ink);
+    background: #15131199; border: 1px solid #f4eee72e; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.coach-stage-icon[aria-pressed="true"] { background: var(--mv-ember); color: var(--mv-on-ember); border-color: var(--mv-ember); }
+.coach-stage-icon:hover { background: #2a2622cc; }
+.coach-stage-icon[aria-pressed="true"]:hover { background: var(--mv-ember-deep); }
+.coach-stage-tools .coach-workout-voice { padding-inline: 12px; min-height: 44px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.coach-stage-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 12px; padding: 0 18px calc(16px + var(--mm-safe-bottom)); }
+.coach-stage-name { margin: 0; font: 700 clamp(1.7rem, 5.5vw, 2.6rem)/1 var(--mv-display); letter-spacing: -.005em; }
+.coach-stage-target { display: inline-block; white-space: nowrap; color: var(--mv-ember); font: 600 1rem/1 var(--mv-display); letter-spacing: .08em; text-transform: uppercase; margin-left: 10px; vertical-align: .35em; }
+.coach-stage-instruction { margin: 0; color: var(--mv-ink-2); font-size: .95rem; line-height: 1.4; max-width: 60ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.coach-stage-readout { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.coach-stage-count { display: grid; gap: 0; }
+.coach-stage-count .coach-timer { font-size: clamp(5rem, 22vw, 8.5rem); text-align: left; letter-spacing: -.02em; text-shadow: 0 2px 24px #0f0d0c99; }
+.coach-stage-count small { color: var(--mv-ink-2); font-size: .9rem; font-weight: 500; }
+.coach-stage-reps { display: grid; gap: 6px; justify-items: end; }
+.coach-stage-reps .label { color: var(--mv-ink-2); font-size: .85rem; }
+.coach-stepper { display: flex; align-items: stretch; border: 1px solid #f4eee72e; border-radius: 16px; background: #15131199; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); overflow: hidden; }
+.coach-stepper button { width: 52px; min-height: 56px; display: grid; place-items: center; color: var(--mv-ink); font: 600 1.6rem var(--mv-display); }
+.coach-stepper button:hover { background: #f4eee714; }
+.coach-page .coach-stepper .coach-input { width: 72px; min-height: 56px; border: 0; border-radius: 0; background: transparent; text-align: center; font: 700 2rem var(--mv-display); padding: 0; appearance: textfield; -moz-appearance: textfield; }
+.coach-stepper .coach-input::-webkit-inner-spin-button, .coach-stepper .coach-input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.coach-stage .coach-workout-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.coach-stage .coach-workout-actions .coach-btn { width: 100%; min-height: 58px; border-radius: 16px; font-size: 1.05rem; }
+.coach-stage .coach-workout-actions .btn-secondary { background: #15131199; border-color: #f4eee72e; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); min-width: 0; padding-inline: 16px; }
+.coach-stage .coach-workout-actions .btn-primary { min-width: 0; }
+.coach-stage-play { display: flex; align-items: center; gap: 10px; }
+.coach-stage .coach-workout-exit { justify-content: space-between; gap: 6px; }
+.coach-stage .coach-workout-exit .coach-btn { min-height: 40px; padding: 6px 10px; font-size: .9rem; font-weight: 500; color: var(--mv-ink-2); background: transparent; border: 0; }
+.coach-stage .coach-workout-exit .coach-btn:last-child { color: var(--mv-danger); }
+
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+    .coach-stage { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
+    .coach-stage-media { position: relative; grid-column: 1; }
+    .coach-stage-shade.is-bottom { display: none; }
+    .coach-stage-shade.is-top { width: auto; right: 400px; height: 120px; }
+    .coach-stage-top { right: auto; width: calc(100% - 400px); }
+    .coach-stage-bottom { position: relative; grid-column: 2; align-content: center; padding: 28px 28px calc(28px + var(--mm-safe-bottom)); background: var(--mv-surface); border-left: 1px solid var(--mv-line); gap: 18px; }
+    .coach-stage-readout { flex-direction: column; align-items: flex-start; }
+    .coach-stage-count .coach-timer { font-size: 7.5rem; text-shadow: none; }
+    .coach-stage-reps { justify-items: start; }
+    .coach-stage-instruction { -webkit-line-clamp: 4; }
+    .coach-stage .coach-workout-actions { grid-template-columns: minmax(0, 1fr); }
+    .coach-stage .coach-workout-actions .btn-secondary { background: var(--mv-raised); border-color: var(--mv-line-2); }
+    .coach-stage-media .coach-live-hint { left: 24px; top: auto; bottom: 28px; max-width: calc(100% - 190px); }
+    .coach-stage-media .coach-guide-stage, .coach-stage-media .coach-avatar { padding: 80px 0 32px; }
+    .coach-stage-media .coach-guide-stage { background: radial-gradient(ellipse at 50% 60%, #3d2b22 0%, #1a1614 60%, #0f0d0c 100%); }
+    .coach-stage-pip { right: 20px; top: auto; bottom: 20px; width: 120px; height: 120px; }
+}
+
+/* ---------- Contagem 3-2-1-Vai ---------- */
+.coach-countdown {
+    position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; pointer-events: none;
+    font: 700 clamp(7rem, 40vmin, 18rem)/1 var(--mv-display); color: var(--mv-ink); text-shadow: 0 4px 40px #0f0d0ccc;
+    background: radial-gradient(ellipse at 50% 50%, #0f0d0c66, #0f0d0c1a 70%);
+}
+.coach-countdown.is-go { color: var(--mv-ember); font-size: clamp(5rem, 30vmin, 14rem); }
+.coach-workout-timing { position: relative; }
+.coach-workout-timing .coach-countdown { border-radius: var(--mv-r-m); font-size: 5rem; background: #1e1b18e6; }
+.coach-workout-timing .coach-countdown.is-go { font-size: 4rem; }
+
+/* ---------- Laboratório de detectores ---------- */
+.coach-lab-page.page { max-width: 1100px; }
+.coach-lab-pick { display: grid; gap: 8px; }
+.coach-lab-pick .coach-input { max-width: 520px; }
+.coach-lab-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr); gap: 14px; align-items: start; }
+.coach-lab-stage { position: relative; min-height: 420px; border-radius: var(--mv-r-m); overflow: hidden; background: #0f0d0c; border: 1px solid var(--mv-line); display: grid; }
+.coach-lab-stage .coach-live { position: relative; height: 100%; min-height: 420px; }
+.coach-lab-stage .coach-camera.cam { position: absolute; inset: 0; height: auto; min-height: 0; border-radius: 0; }
+.coach-lab-stage .coach-live-hint { position: absolute; left: 14px; bottom: 14px; margin: 0; max-width: calc(100% - 28px); padding: 9px 14px; border-radius: 999px; background: #151311d9; color: var(--mv-ink); font-size: .9rem; }
+.coach-lab-empty { align-self: center; justify-self: center; margin: 0; padding: 24px; text-align: center; color: var(--mv-ink-2); }
+.coach-lab-panel { display: grid; gap: 12px; }
+.coach-lab-big { display: grid; gap: 2px; padding: 18px 20px; border-radius: var(--mv-r-m); background: var(--mv-surface); border: 1px solid var(--mv-line); }
+.coach-lab-big strong { font: 700 4.5rem/1 var(--mv-display); color: var(--mv-ember); }
+.coach-lab-big span { color: var(--mv-ink-2); }
+.coach-lab-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.coach-lab-stats > div { display: grid; gap: 2px; padding: 12px; border-radius: 12px; background: var(--mv-raised); }
+.coach-lab-stats strong { font: 600 1.5rem/1 var(--mv-display); }
+.coach-lab-stats span { font-size: .8rem; color: var(--mv-ink-2); }
+.coach-lab-log { margin: 0; padding: 12px 14px; list-style: none; display: grid; gap: 4px; min-height: 120px; max-height: 260px; overflow: auto; border-radius: 12px; background: var(--mv-surface); border: 1px solid var(--mv-line); font-size: .85rem; color: var(--mv-ink-2); font-variant-numeric: tabular-nums; }
+.coach-lab-log li:first-child { color: var(--mv-ink); }
+.coach-page .coach-lab-note { min-height: 64px; resize: vertical; }
+.coach-lab-summary { display: grid; gap: 10px; }
+.coach-lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-tag.is-ok { background: #2f6b4a33; color: var(--mv-ok); }
+.coach-tag.is-fail { background: #8a3a2a33; color: var(--mv-danger); }
+.coach-lab-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.coach-lab-actions .btn { width: auto; }
+.coach-lab-actions .btn[disabled] { opacity: .4; }
 @media (max-width: 800px) {
-    .coach-shell { grid-template: auto minmax(0,1fr) auto / minmax(0,1fr); }
+    .coach-lab-grid { grid-template-columns: minmax(0, 1fr); }
+    .coach-lab-stage, .coach-lab-stage .coach-live { min-height: min(62vh, 520px); }
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 1120px) { .coach-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1050px) { .coach-routines-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 800px) {
+    .coach-shell { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
     .coach-rail { display: none; }
     .coach-mobile-top {
         grid-row: 1; display: flex; align-items: center; gap: 9px; padding: calc(8px + var(--mm-safe-top)) 14px 8px;
-        background: #fcfdfa; border-bottom: 1px solid var(--coach-border);
+        background: var(--mv-surface); border-bottom: 1px solid var(--mv-line);
     }
-    .coach-mobile-top .coach-brand { margin-right: auto; font-size: 16px; }
-    .coach-mobile-top .coach-brand-mark { width: 38px; height: 38px; }
-    .coach-mobile-top .coach-utility { width: 44px; height: 44px; }
+    .coach-mobile-top .coach-brand { margin-right: auto; font-size: 18px; }
+    .coach-mobile-top .coach-brand-mark { width: 36px; height: 36px; }
     .coach-navigation {
-        position: static; grid-row: 3; width: 100%; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px;
-        background: #fcfdfa; border-top: 1px solid var(--coach-border); padding: 4px 4px calc(4px + var(--mm-safe-bottom));
+        position: static; grid-row: 3; width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
+        background: var(--mv-surface); border-top: 1px solid var(--mv-line); padding: 4px 4px calc(4px + var(--mm-safe-bottom));
     }
-    .coach-nav-link { font-size: .72rem; min-width: 0; padding: 7px 2px; text-align: center; gap: 3px; flex-direction: column; }
+    .coach-nav-link { font-size: .72rem; min-width: 0; padding: 7px 2px; text-align: center; gap: 3px; flex-direction: column; border-radius: 8px; }
+    .coach-nav-link[aria-current] { box-shadow: none; background: transparent; color: var(--mv-ember); }
     .coach-main { grid-row: 2; grid-column: 1; }
-    .coach-page.page { padding: 19px 18px 28px; gap: 16px; }
-    .coach-page .coach-hero { min-height: 298px; padding: 25px; }
-    .coach-shell-session { grid-template: minmax(0,1fr) / minmax(0,1fr); }
-    .coach-shell-session .coach-page { padding-top: calc(18px + var(--mm-safe-top)); }
-}
-@media (max-width: 510px) {
-    .coach-dashboard-columns, .coach-detail-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
-    .coach-shortcuts { grid-template-columns: minmax(0,1fr); gap: 8px; }
-    .coach-heading { min-height: 45px; gap: 9px; }
-    .coach-heading-date { font-size: .75rem; }
-    .coach-page .coach-hero { background-position: center, 58% 40%; min-height: 278px; }
-    .coach-hero-content { gap: 12px; }
-    .coach-hero-content h2 { font-size: 2.55rem; }
-    .coach-hero-content .body { font-size: .9rem; max-width: 26ch; }
-    .coach-hero-actions { gap: 6px 15px; }
-    .coach-library-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
-    .coach-exercise-preview { min-height: 95px; }
-    .coach-exercise-preview svg { width: min(100%,90px); }
-    .coach-exercise-copy { padding: 10px; }
-    .coach-plan-page .coach-calendar { gap: 4px; }
-    .coach-plan-page .coach-day { min-height: 53px; border-radius: 7px; }
-    .coach-plan-page .coach-day strong { font-size: .94rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .coach-shell button:active { transform: none; }
-}
-.coach-detail-note { border-left: 3px solid #789c80; padding-left: 10px; display: grid; gap: 5px; }
-.coach-detail-actions .body { font-size: .825rem; }
-.coach-related { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr)); gap: 16px; }
-.coach-related h3 { font-size: 1rem; line-height: 1.4; margin: 0; }
-.coach-related-link { padding: 9px; border: 1px solid var(--coach-border); border-radius: 9px; color: #22523c; text-decoration: none; }
-.coach-related-link small { display: block; color: var(--coach-muted); }
-.coach-routines-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-.coach-routine-card { display: flex; flex-direction: column; gap: 12px; }
-.coach-routine-card h3 { margin: 0; font-size: 1.15rem; letter-spacing: -.025em; }
-.coach-routine-card > .btn { margin-top: auto; }
-.coach-heading > .btn { width: auto; margin-left: auto; }
-@media (max-width: 1050px) { .coach-routines-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media (max-width: 510px) { .coach-routines-grid { grid-template-columns: minmax(0,1fr); } }
-
-.coach-shell-session .coach-timer { padding: 16px; border-radius: 14px; background: #183d2e; color: #e5f8df; letter-spacing: -.06em; }
-
-.coach-day-page.page { max-width: 950px; }
-.coach-day-overview, .coach-workout-hero {
-    display: grid; gap: 16px; padding: 20px 24px; color: #f3fbf2; border-radius: 17px;
-    background: linear-gradient(115deg, #142a20, #244c37);
-}
-.coach-day-overview time { font-size: .875rem; color: #c1dbc9; }
-.coach-day-overview-metrics { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; }
-.coach-day-overview-metrics > div { display: flex; align-items: center; gap: 7px; }
-.coach-day-overview-metrics svg { color: #bcdcad; }
-.coach-day-state { width: fit-content; padding: 5px 10px; border-radius: 999px; background: #d5edd018; color: #e0f3d9; font-size: .78rem; font-weight: 600; }
-.coach-day-dock { display: flex; justify-content: flex-end; gap: 10px; }
-.coach-day-dock > .btn { width: auto; min-width: 230px; }
-.coach-day-camera-toggle { min-height: 46px; padding: 0 14px; border: 1px solid var(--coach-border); border-radius: 11px; background: #fff; color: var(--coach-ink); font-weight: 650; white-space: nowrap; }
-.coach-day-camera-toggle:has(input:disabled) { opacity: .55; }
-.coach-day-dock-back { display: none; }
-.coach-day-sequence { display: grid; gap: 12px; }
-.coach-day-exercises { display: grid; gap: 9px; padding: 0; margin: 0; list-style: none; }
-.coach-page .coach-day-exercise {
-    display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 12px;
-    min-width: 0; min-height: 90px; padding: 10px 14px 10px 10px; border-radius: 14px;
-}
-.coach-day-exercise-image { background: #e8f2e9; display: grid; place-items: center; width: 67px; height: 67px; border-radius: 10px; color: #315d49; }
-.coach-day-exercise-image svg { max-width: 100%; height: auto; }
-.coach-day-exercise-image .figure { width: 62px; }
-.coach-day-exercise-copy { display: grid; gap: 4px; min-width: 0; }
-.coach-day-exercise-order { font-size: .75rem; font-weight: 600; color: var(--coach-muted); }
-.coach-day-exercise-copy a, .coach-day-exercise-copy strong { color: var(--coach-ink); font-weight: 750; overflow-wrap: anywhere; width: fit-content; }
-.coach-day-exercise-copy a { text-decoration: none; }
-.coach-day-exercise-copy a:hover { text-decoration: underline; }
-.coach-day-exercise-meta { display: flex; gap: 2px 10px; flex-wrap: wrap; font-size: .8rem; color: var(--coach-muted); }
-.coach-day-exercise-meta span { color: #52635a; }
-.coach-day-result { color: #23553d; font-size: .75rem; font-weight: 650; }
-.coach-day-options { width: 100%; }
-
-.coach-workout-page.page { max-width: 980px; }
-.coach-workout-hero .coach-workout-voice { min-height: 34px; padding-inline: 9px; border: 1px solid #d5edd039; color: #f3fbf2; border-radius: 8px; background: #d5edd018; }
-.coach-workout-hero .coach-workout-voice input { width: 15px; height: 15px; accent-color: var(--coach-accent); }
-.coach-workout-body { display: grid; gap: 16px; }
-.coach-workout-hero { gap: 10px; }
-.coach-workout-hero-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #d5e5da; font-size: .88rem; font-weight: 600; }
-.coach-workout-hero h2 { margin: 0; font-size: clamp(1.45rem,4vw,2.22rem); line-height: 1.18; letter-spacing: -.045em; }
-.coach-workout-hero progress { appearance: none; height: 7px; margin-top: 4px; border: 0; border-radius: 8px; overflow: hidden; background: #d9ead94a; }
-.coach-workout-hero progress::-webkit-progress-bar { background: #d9ead94a; }
-.coach-workout-hero progress::-webkit-progress-value { background: var(--coach-accent); }
-.coach-workout-hero progress::-moz-progress-bar { background: var(--coach-accent); }
-.coach-workout-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr); gap: 16px; align-items: start; }
-.coach-workout-timing, .coach-workout-movement, .coach-workout-summary { display: grid; gap: 12px; }
-.coach-workout-timing { grid-column: 2; grid-row: 1; }
-.coach-workout-movement { grid-column: 1; grid-row: 1; }
-.coach-workout-card-title { display: flex; align-items: center; gap: 8px; color: #285740; }
-.coach-workout-card-title h3 { margin: 0; color: var(--coach-ink); font-size: 1rem; }
-.coach-workout-card-title svg { flex: none; }
-.coach-workout-card-title .coach-detail-tag { margin-left: auto; text-align: center; }
-.coach-workout-movement .coach-guide-stage svg { width: min(82%,210px); }
-.coach-workout-exit, .coach-workout-actions { display: flex; gap: 9px; justify-content: flex-end; }
-.coach-workout-exit { justify-content: flex-start; }
-.coach-workout-exit .coach-btn { width: auto; }
-.coach-workout-exit .coach-btn:last-child { color: #8e342d; }
-.coach-workout-actions .coach-btn { width: auto; }
-.coach-workout-actions .btn-primary { min-width: 210px; }
-.coach-summary-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
-.coach-summary-metrics > div { display: grid; gap: 4px; padding: 14px 10px; border-radius: 10px; background: #eaf3eb; overflow-wrap: anywhere; }
-.coach-summary-metrics strong { font-size: clamp(1rem, 4vw, 1.4rem); }
-.coach-summary-metrics span { font-size: .78rem; color: var(--coach-muted); }
-
-@media (max-width: 800px) {
-    .coach-shell-day-action { grid-template-rows: auto minmax(0,1fr); }
+    .coach-page.page { padding: 18px 16px 28px; gap: 16px; }
+    .coach-page .coach-hero { min-height: 300px; padding: 22px; }
+    .coach-shell-session { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+    .coach-shell-session .coach-page:not(.is-stage) { padding-top: calc(18px + var(--mm-safe-top)); }
+    .coach-shell-day-action { grid-template-rows: auto minmax(0, 1fr); }
     .coach-shell-day-action .coach-navigation { display: none; }
-    .coach-shell-day-action .coach-day-page, .coach-workout-page.coach-workout-active { padding-bottom: calc(94px + var(--mm-safe-bottom)); }
-    .coach-day-dock, .coach-workout-actions {
-        position: fixed; inset: auto 0 0; z-index: 2; justify-content: stretch; align-items: stretch;
-        padding: 10px 14px calc(10px + var(--mm-safe-bottom)); background: #fbfdf9;
-        border-top: 1px solid var(--coach-border); box-shadow: 0 -8px 18px #183a2420;
+    .coach-shell-day-action .coach-day-page, .coach-workout-page.coach-workout-active:not(.is-stage) { padding-bottom: calc(96px + var(--mm-safe-bottom)); }
+    .coach-day-dock, .coach-workout-page:not(.is-stage) .coach-workout-actions {
+        position: fixed; inset: auto 0 0; z-index: 2; justify-content: stretch; align-items: stretch; flex-wrap: nowrap;
+        padding: 10px 14px calc(10px + var(--mm-safe-bottom)); background: var(--mv-surface); border-top: 1px solid var(--mv-line);
     }
+    .coach-day-camera-note { position: fixed; inset: auto 14px calc(74px + var(--mm-safe-bottom)); z-index: 2; text-align: center; padding: 6px 10px; border-radius: 999px; background: #151311e6; }
     .coach-day-dock-back {
-        display: flex; align-items: center; gap: 6px; padding: 0 12px; min-height: 46px; flex: none;
-        border: 1px solid var(--coach-border); border-radius: 11px; color: #23553d; font-size: .82rem; font-weight: 650; text-decoration: none;
+        display: flex; align-items: center; gap: 6px; padding: 0 12px; min-height: 52px; flex: none;
+        border: 1px solid var(--mv-line-2); border-radius: 14px; color: var(--mv-ink); font-size: .85rem; font-weight: 600; text-decoration: none;
     }
-    .coach-day-dock > .btn, .coach-workout-actions .btn-primary { flex: 1; min-width: 0; }
-    .coach-workout-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .coach-day-camera-toggle { padding-inline: 12px; }
+    .coach-day-camera-toggle span { display: none; }
+    .coach-day-dock > .btn, .coach-workout-page:not(.is-stage) .coach-workout-actions .btn-primary { flex: 1; min-width: 0; }
+    .coach-workout-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .coach-workout-timing, .coach-workout-movement { grid-column: 1; grid-row: auto; }
-    .coach-shell-session .coach-timer { font-size: 2.85rem; padding: 8px; }
+    .coach-workout-timing .coach-timer { font-size: 3.2rem; padding: 8px; }
 }
+@media (max-width: 540px) { .coach-library-primary { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 510px) {
-    .coach-day-overview, .coach-workout-hero { padding: 16px; }
-    .coach-day-overview-metrics { font-size: .88rem; gap: 8px 14px; }
-    .coach-page .coach-day-exercise { padding: 8px; gap: 9px; }
-    .coach-day-exercise-image { width: 58px; height: 58px; }
-    .coach-day-exercise-image .figure { width: 54px; }
-    .coach-day-exercise-copy a, .coach-day-exercise-copy strong { font-size: .94rem; }
-    .coach-workout-exit { flex-wrap: wrap; }
+    .coach-dashboard-columns, .coach-detail-grid, .coach-routines-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .coach-shortcuts { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .coach-heading { min-height: 45px; gap: 9px; }
+    .coach-heading-date { font-size: .8rem; }
+    .coach-page .coach-hero { background-position: 58% 30%; min-height: 280px; }
+    .coach-hero-content { gap: 10px; }
+    .coach-hero-content h2 { font-size: 3rem; }
+    .coach-hero-content .body { font-size: .95rem; max-width: 28ch; }
+    .coach-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .coach-exercise-preview { min-height: 96px; }
+    .coach-exercise-preview svg { width: min(100%, 90px); }
+    .coach-exercise-copy { padding: 10px; }
+    .coach-calendar { gap: 4px; }
+    .coach-plan-page .coach-day { min-height: 54px; border-radius: 8px; }
+    .coach-day-overview { padding: 16px; }
+    .coach-day-overview-metrics { gap: 8px 14px; }
+    .coach-page .coach-day-exercise { padding: 8px 12px 8px 8px; gap: 10px; }
+    .coach-day-exercise-image { width: 56px; height: 56px; }
     .coach-workout-exit .coach-btn { flex: 1; }
+    .coach-stage-bottom { padding-inline: 14px; }
+    .coach-stage-tools .coach-workout-voice span { display: none; }
+    .coach-stage-tools .coach-workout-voice { padding-inline: 8px; min-height: 40px; gap: 6px; }
+    .coach-stage-tools { gap: 6px; }
+    .coach-stage-top { gap: 8px; padding-inline: 10px; }
+    .coach-stage-top .coach-stage-icon { width: 40px; height: 40px; }
+    .coach-stage-progress span { font-size: .78rem; letter-spacing: .06em; }
 }
+@media (prefers-reduced-motion: reduce) { .coach-shell button:active { transform: none; } }
