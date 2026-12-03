@@ -52,6 +52,7 @@ export function homeScreen(root: HTMLElement): () => void {
       h('div', { class: 'date' }, fmtLongDate(now)),
       h('h1', { class: 'h1' }, greeting(now)),
     ),
+    h('div', { class: 'card coach-stack' }, h('div', { class: 'eyebrow' }, 'NOVO · COACH'), h('h2', { class: 'h2' }, 'Seu plano de 30 dias'), h('p', { class: 'body' }, 'Rotinas, calendário e treino com ou sem câmera.'), h('button', { class: 'btn btn-primary', on: { click: () => navigate('/coach') } }, 'Abrir MoveMove Coach')),
     h('div', { class: 'card card-lg card-dark hero' },
       h('div', { class: 'card-row', style: 'align-items:flex-start' },
         h('div', { class: 'card-col' },

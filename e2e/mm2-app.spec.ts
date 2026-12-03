@@ -7,7 +7,7 @@ async function passPrepare(page: Page): Promise<void> {
   await expect(page.getByText(/Entre no contorno|Câmera baixa, de lado/)).toBeVisible();
   await page.locator('.overlay').evaluateAll((els) => els.forEach((e) => e.remove()));
   await page.keyboard.press('p');
-  await page.locator('.s-count, .land-card').first().waitFor({ timeout: 15_000 });
+  await page.locator('.r-bottom, .land-card').first().waitFor({ timeout: 15_000 });
 }
 
 test('treino ponta a ponta: montar → preparar → treinar → resumo → histórico', async ({ page }) => {
@@ -22,10 +22,10 @@ test('treino ponta a ponta: montar → preparar → treinar → resumo → hist�
   await expect(page.getByText(/exercícios · 40s cada · 5s de descanso/)).toBeVisible();
   await page.getByRole('button', { name: 'Gerar treino' }).click();
   await passPrepare(page);
-  await expect(page.locator('.s-count .big')).toHaveText('0');
+  await expect(page.locator('.r-bottom .big')).toHaveText('0');
   await page.keyboard.press('r');
   await page.keyboard.press('s');
-  await expect(page.locator('.s-count .big')).toHaveText('2');
+  await expect(page.locator('.r-bottom .big')).toHaveText('2');
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press('n');
     // Troca pra exercício no chão pede nova preparação.
@@ -41,7 +41,8 @@ test('treino ponta a ponta: montar → preparar → treinar → resumo → hist�
 });
 
 test('desafio por link entre dois navegadores', async ({ browser }) => {
-  const a = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+  test.setTimeout(120_000);
+  const a = await (await browser.newContext({ baseURL: test.info().project.use.baseURL })).newPage();
   await a.goto('/app/?debug=1#/desafios/novo');
   await a.getByRole('button', { name: 'Fazer minha marca' }).click();
   await passPrepare(a);
@@ -59,7 +60,7 @@ test('desafio por link entre dois navegadores', async ({ browser }) => {
   expect(waHref).toMatch(/^https:\/\/wa\.me\/\?text=/);
   const link = decodeURIComponent(waHref).match(/https?:\/\/\S+#\/desafio\/\S+/)![0];
 
-  const b = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+  const b = await (await browser.newContext({ baseURL: test.info().project.use.baseURL })).newPage();
   const url = new URL(link);
   await b.goto(`/app/?debug=1${url.hash}`);
   await expect(b.getByText('Ana te desafiou')).toBeVisible();

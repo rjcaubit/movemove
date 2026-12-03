@@ -1,3 +1,4 @@
+import { updateCoachFeedback } from '../coach/store.ts';
 import { h, icon } from '../ui/dom.ts';
 import { navigate } from '../router.ts';
 import { appState } from '../state.ts';
@@ -66,6 +67,8 @@ export function summaryScreen(root: HTMLElement): void {
     return [row, detail];
   });
 
+  const effort=h('select',{'aria-label':'Esforço percebido'},h('option',{value:'normal'},'Na medida certa'),h('option',{value:'easy'},'Fácil'),h('option',{value:'hard'},'Difícil'));const pain=h('input',{type:'checkbox'});const msg=h('p',{role:'status'});
+  const feedback=out.coachRef?h('div',{class:'st-card'},h('h2',null,'Como foi seu treino?'),h('label',null,'Esforço ',effort),h('label',null,pain,' Senti dor'),h('button',{class:'btn btn-cyan',on:{click:()=>{if(updateCoachFeedback(out.coachRef!.planId,out.coachRef!.dayId,effort.value as 'normal'|'easy'|'hard',pain.checked))msg.textContent=pain.checked?'Plano pausado. Procure orientação profissional.':'Feedback salvo; consulte o plano para possíveis ajustes.';}}},'Salvar feedback'),msg):null;
   root.append(h('div', { class: 'sum-bg' }, h('div', { class: 'page sum-dark' },
     h('div', { class: 'sum-col' },
       h('div', { class: 'sum-eyebrow' }, `${GROUP_LABEL[o.grupo]} · ${GOAL_LABEL[o.objetivo]} · ${LEVEL_LABEL[o.nivel]}`),
@@ -83,10 +86,12 @@ export function summaryScreen(root: HTMLElement): void {
       h('div', { class: 'sum-row sum-th' }, h('span'), h('span', null, 'Exercício'), h('span', { class: 'v' }, 'Feito'), h('span', { class: 'v' }, 'Ampl.'), h('span', { class: 'v' }, 'Fadiga'), h('span')),
       ...rows.flat(),
       h('div', { class: 'st-sub', style: 'padding:10px 0 12px' }, 'Toque em um exercício para ver o gráfico e o ritmo de cada repetição.')),
+    feedback,
     h('div', { class: 'sum-foot' },
-      h('div', { class: 'btn-row' },
+      out.coach ? null : h('div', { class: 'btn-row' },
         h('button', { class: 'btn btn-line', on: { click: () => { appState.session = { kind: 'workout', workout: generateWorkout(o) }; navigate('/sessao'); } } }, 'Repetir'),
         h('button', { class: 'btn btn-cyan', on: { click: () => navigate('/desafios/novo') } }, 'Desafiar alguém')),
-      h('button', { class: 'btn btn-ghost', style: 'color:#d5dbe2', on: { click: () => navigate('/') } }, 'Voltar ao início')),
+      h('button', { class: 'btn btn-ghost', style: 'color:#d5dbe2', on: { click: () => navigate('/') } }, 'Voltar ao início'),
+      h('button', { class: 'btn btn-ghost', style: 'color:#d5dbe2', on: { click: () => navigate('/coach') } }, 'Voltar ao Coach')), 
   )));
 }

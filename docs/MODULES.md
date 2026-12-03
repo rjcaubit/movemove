@@ -1,6 +1,6 @@
 # MODULES — Movemove
 
-> Atualizado: 2026-10-10. Tabela canônica de **módulos × responsabilidades × arquivos × dependências**.
+> Atualizado: 2026-12-02 (MoveMove Coach — módulo coach, avatar anatômico, guias compartilhados). Tabela canônica de **módulos × responsabilidades × arquivos × dependências**.
 >
 > Convenção: `←` = depende de; `→` = é consumido por. Caminhos relativos a `src/`.
 
@@ -212,6 +212,46 @@ Componentes visuais reusáveis dentro do canvas Phaser.
 
 ---
 
+## 12. Coach Module (`src/app/coach/`)
+
+Módulo principal do MoveMove Coach — treino guiado por câmera com plano de 30 dias.
+
+| Arquivo | Responsabilidade | Depende de |
+|---------|------------------|------------|
+| `model.ts` | Tipos canônicos: `Plan`, `Routine`, `Day`, `Result`, `Block`. Constantes `GOALS`, `LEVELS`. Validadores `validPlan`, `validRoutine`. Helper `duration()`. | `catalog.ts` |
+| `catalog.ts` | 157+ exercícios Coach (`CoachExercise[]`), superset do catálogo legado. `COACH_ANIMATIONS` (merge das 4 famílias de guias). `EQUIP_LABEL`. `getExercise()`. `cameraReady()`. | `services/catalog.ts`, `shared/figurePoses.ts`, `shared/*Guides.ts`, `game/systems/exerciseRepDetectors.ts` |
+| `library-exercises.ts` | Exercícios avançados/intermediários com metadados de nível e categorias. Exporta `intermediate`, `advanced`, `expert`, tipos `LibraryLevel` e `LibraryCategory`. | `catalog.ts` |
+| `store.ts` | `CoachStore` — CRUD de `Plan`, `Routine`, `Result` em `localStorage` (`mm2.coach`). `proposeAdaptation()` chamado após cada resultado. | `model.ts`, `adaptive.ts` |
+| `adaptive.ts` | `proposeAdaptation(plan, results[])` — ajusta séries/descanso por performance. `ADAPTATION_RULES_VERSION`. | `model.ts` |
+| `school.ts` | `FAMILIES` (grupos de movimento). `relations(id)` — exercícios da mesma família. `breathing(e)` — cue respiratório. | `catalog.ts` |
+| `assessment.ts` | Avaliação inicial: questionário (objetivo, nível, equipamento, disponibilidade) + testes físicos opcionais. Retorna parâmetros para `model.generatePlan()`. | `model.ts`, `catalog.ts` |
+| `avatar.ts` | `AnatomicalAvatar` — rig articulado WebGL com grupos musculares coloridos por uso. Recebe `Routine` e destaca músculos. | `avatar-assets.ts`, `anatomical-avatar.ts` |
+| `anatomical-avatar.ts` | Renderizador WebGL do avatar (canvas). Geometrias simplificadas, shading por grupo. | `avatar-assets.ts` |
+| `avatar-assets.ts` | Geometrias e paleta de cores por grupo muscular (peito, costa, core, pernas, ombros, braços). | — |
+| `live-camera.ts` | `LiveCamera` — integra `getPoseRuntime()` + `RepDetector` para contar reps em tempo real. Exibe feedback visual (boa/rasa) e áudio (francisca). | `pose/runtime.ts`, `game/systems/exerciseRepDetectors.ts` |
+| `chrome.ts` | Helpers de UI do shell Coach: `coachHeading()`, `coachIcon()`, sidebar nav, header responsivo. | `app/ui/dom.ts`, `router.ts` |
+| `screens.ts` | Telas roteadas: **Hoje** (dashboard), **Meu plano** (criar/ver plano), **Rotinas** (catálogo + minhas), **Exercícios** (biblioteca 157 itens, filtros), **Evolução** (histórico, gráficos). | Todos acima |
+| `offline-settings.ts` | Configurações de modelo (qualidade, download), permissões de câmera, estado offline. | `pose/runtime.ts` |
+| `coach.css` | Tokens CSS do Coach (`--coach-bg`, `--coach-accent` #d8f871, `--coach-dark` #14251e). Grid sidebar 224px. | — |
+
+**Padrão crítico:** Coach nunca lê `keypoints` crus — usa `LiveCamera` (que usa `getPoseRuntime()`) ou `RepDetector`. Trocar driver de pose não toca telas.
+
+---
+
+## 13. Shared Guides (`src/shared/`)
+
+Animações de guia compartilhadas entre o módulo Coach e os jogos.
+
+| Arquivo | Função |
+|---------|--------|
+| `figurePoses.ts` | Poses do boneco SVG: `NEUTRAL_POSE`, `GUIDE_ANIMATIONS` (animações básicas), `LIBRARY_GUIDE_ANIMATIONS` (biblioteca completa), helpers `frontSkeleton`, `controlledMarch`, `wallPushUp`, etc. |
+| `guideRig.ts` | Tipos e helpers de rig compartilhado: `Skeleton`, `FigurePose`, `SkeletonAnimator`. |
+| `standingGuides.ts` | `standingGuideAnimations` — exercícios em pé (agachamento, afundo, joelho alto, etc.). |
+| `equipmentGuides.ts` | `equipmentGuideAnimations` — exercícios com equipamento (barra, elástico, halteres, etc.). |
+| `floorGuides.ts` | `floorGuideAnimations` — exercícios no chão (prancha, ponte, flexão, etc.). |
+
+---
+
 ## Dependências externas
 
 | Pacote | Uso | Onde |
@@ -272,3 +312,13 @@ SuaCena.shutdown():
 2. **Não importe `keypoints` direto em cenas** — exporte um helper.
 3. **Atualize `MODULES.md` e `CODEMAP.md`.**
 4. **Se introduz dep externa:** documentar aqui na seção "Dependências externas" e justificar (`docs/sdd/ISSUE_{n}/01-research.md`).
+
+## MoveMove Coach
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `coach/model.ts` e `coach/adaptive.ts` | Regras determinísticas de plano, recuperação de calendário e propostas experimentais. |
+| `coach/store.ts` | Validação, backups e convergência de cópias locais por revisão. |
+| `coach/live-camera.ts` | Contagem e cobertura experimental via `PoseRuntime`. |
+| `coach/avatar.ts` | Seleção da visualização GLB optativa e fallback ilustrativo. |
+| `coach/offline-settings.ts` | Estado, downloads e remoção de recursos opcionais por pacote. |

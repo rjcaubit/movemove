@@ -49,3 +49,11 @@ curl -sI https://move.mundocapi.com/app/ | head -1
 | `docs/GAMES.md` | Mecânica/gestos/duração de cada mini-jogo |
 | `docs/ARCHITECTURE.md` | Camadas, comunicação, deploy, runtime |
 | `docs/movimentos.md` | Catálogo de movimentos detectáveis + pictogramas |
+
+## Handoff MoveMove Coach
+
+Para concluir o Coach, leia `docs/coach/BACKLOG-FINAL.md` e `docs/coach/PROMPT-CLAUDE-CODE.md` antes de editar. As evidencias anteriores estao em `docs/coach/ENTREGA-CONSOLIDADA.md` e `docs/coach/TESTES-*.txt`. A missao e fechar o escopo completo incrementalmente e entregar um candidato testavel, preservando o legado. Nao publicar sem autorizacao e nao declarar validacao fisica/profissional inexistente.
+
+## Estado da continuação local
+
+Confira [o estado por ID](docs/coach/STATUS-IMPLEMENTACAO.md), [os testes da build](docs/coach/RELATORIO-LOCAL.md) e [as licenças e a homologação](docs/coach/LICENCAS-E-HOMOLOGACAO.md). Os testes de navegador usam o preview da build. `npm run setup` valida ou baixa o modelo e copia as variantes WASM do pacote instalado.

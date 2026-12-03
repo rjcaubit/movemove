@@ -1,14 +1,24 @@
 {
-  "name": "MoveMove — treino em casa com a câmera",
-  "short_name": "MoveMove",
-  "description": "Treinos de peso corporal guiados pela câmera: conta repetições, mede amplitude e deixa você desafiar amigos por link.",
+  "name": "MoveMove Coach",
+  "short_name": "Coach",
+  "description": "Planeje seus treinos, pratique exercícios e acompanhe sua evolução.",
   "lang": "pt-BR",
-  "start_url": "/app/",
-  "display": "browser",
+  "start_url": "/app/#/coach",
+  "display": "standalone",
   "background_color": "#eef0f2",
   "theme_color": "#eef0f2",
   "icons": [
-    { "src": "/icons/icon-192.png?v=2", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
-  ]
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "scope": "/"
 }

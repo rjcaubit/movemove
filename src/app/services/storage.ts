@@ -22,10 +22,20 @@ function detectAdapter(): KVAdapter {
     const probe = '__mm2_probe__';
     localStorage.setItem(probe, '1');
     localStorage.removeItem(probe);
+    const overrides = new Map<string, string | null>();
     return {
-      get: (k) => { try { return localStorage.getItem(k); } catch { return memory.get(k) ?? null; } },
-      set: (k, v) => { try { localStorage.setItem(k, v); } catch { memory.set(k, v); } },
-      remove: (k) => { try { localStorage.removeItem(k); } catch { memory.delete(k); } },
+      get(key) {
+        if (overrides.has(key)) return overrides.get(key) ?? null;
+        try { return localStorage.getItem(key); } catch { return memory.get(key) ?? null; }
+      },
+      set(key, value) {
+        try { localStorage.setItem(key, value); overrides.delete(key); }
+        catch { overrides.set(key, value); }
+      },
+      remove(key) {
+        try { localStorage.removeItem(key); overrides.delete(key); }
+        catch { overrides.set(key, null); }
+      },
     };
   } catch {
     return memoryAdapter;

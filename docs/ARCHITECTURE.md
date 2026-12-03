@@ -1,10 +1,10 @@
 # Architecture — Movemove
 
-> Atualizado: 2026-10-10 (Issue #14 WIP — 2P + Rec + catálogo de jogos lúdicos).
+> Atualizado: 2026-12-02 (MoveMove Coach — landing pública, app Coach com avatar anatômico, câmera ao vivo, plano de 30 dias, SW offline).
 
 ## Visão de alto nível
 
-Movemove é um **exergame web cliente-only** que usa a câmera do dispositivo para detectar pose corporal em tempo real (MediaPipe Pose Landmarker) e mapear movimentos para mecânicas de jogo (Phaser 4). **Sem servidor de jogo:** toda a lógica roda no navegador. **Privacidade:** os keypoints **não saem do dispositivo** — nenhum frame da câmera é enviado para a rede.
+MoveMove é um **app de treino em casa cliente-only** que usa a câmera do dispositivo para detectar pose corporal em tempo real (MediaPipe Pose Landmarker) e guiar exercícios com contagem automática de reps. **Sem servidor de jogo:** toda a lógica roda no navegador. **Privacidade:** os keypoints **não saem do dispositivo** — nenhum frame da câmera é enviado para a rede. O produto tem duas camadas: o **Coach** (rota principal, `#/coach/…`) e os **mini-jogos Phaser** (rota secundária, `#/jogos`).
 
 ---
 
@@ -12,7 +12,18 @@ Movemove é um **exergame web cliente-only** que usa a câmera do dispositivo pa
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  Game Layer (src/game/*)                            │
+│  Coach Module (src/app/coach/*)        [rota /coach]│
+│  • Telas: Hoje, Meu Plano, Rotinas, Exercícios,     │
+│    Evolução                                         │
+│  • Store: plano 30d, rotinas, resultados (LS)       │
+│  • Adaptive: ajuste de carga por performance        │
+│  • Avatar anatômico WebGL                           │
+│  • LiveCamera: contagem de reps em tempo real       │
+└──────────▲──────────────────────────────────────────┘
+           │  getPoseRuntime() + RepDetector
+           │
+┌──────────┴──────────────────────────────────────────┐
+│  Game Layer (src/game/*)       [rota /jogos, opt.]  │
 │  • 25 cenas Phaser 4 (Boot/Welcome/.../Rec)         │
 │  • Entidades, sistemas (energy, road, missions,     │
 │    audioBus, narrator, midiPlayer, …)               │
@@ -42,11 +53,12 @@ Movemove é um **exergame web cliente-only** que usa a câmera do dispositivo pa
 │  Hardware (browser camera, MediaPipe WASM)          │
 └─────────────────────────────────────────────────────┘
 
-Camadas auxiliares (overlays HTML acima do canvas Phaser):
+Camadas auxiliares (overlays HTML acima do canvas):
   • DebugPanel HTML  (?debug=1)
   • ErrorScreen HTML (fallback fatal)
   • OrientationGuard HTML (retrato em mobile)
   • CameraBackdrop / CameraPreview (canvas + skeleton)
+  • Service Worker (sw.js) — precache offline (18 assets)
 ```
 
 ---
@@ -230,3 +242,9 @@ Imagem nginx-only é construída a partir de `dist/`, então `npm run build` pre
 - **Fase 3 (#5)** — MoveNet MultiPose, modo 2P em todos os jogos, mundos/temas plugáveis, múltiplos personagens.
 - **Backend** — quando justificar (sync de profile entre devices, telemetria, conta multiusuária). Container preparado no `docker-compose.yml` (comentado).
 - **Bitmap font pixel art** (ADR-2 completo) e **música real curada** (substitui `MidiPlayer` caseiro) — issues de polish A/V.
+
+## Persistência e cache do Coach
+
+O Coach funciona no navegador. A cópia síncrona do estado permite a renderização imediata. A transação IndexedDB reconcilia a revisão persistida e atualiza a cópia local quando aplicável. Os estados históricos têm validação estrutural independente da elegibilidade atual.
+
+A build incorpora a mesma versão no manifesto e no service worker. O cache essencial prepara a interface e biblioteca. Os pacotes de voz, câmera e jogos podem ser baixados separadamente. O worker atualiza quando as páginas do worker anterior fecham. Um download incompleto preserva a versão anterior.

@@ -20,17 +20,25 @@ export class PoseDetector {
     onProgress?.(strings.loading.statusInitWasm);
     const vision = await FilesetResolver.forVisionTasks(POSE_CONFIG.wasmPath);
     onProgress?.(strings.loading.statusDownloadingModel);
-    this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+    const options = {
       baseOptions: {
         modelAssetPath: POSE_CONFIG.modelAssetPath,
-        delegate: 'GPU',
+        delegate: 'GPU' as const,
       },
-      runningMode: 'VIDEO',
+      runningMode: 'VIDEO' as const,
       numPoses: POSE_CONFIG.numPoses,
       minPoseDetectionConfidence: POSE_CONFIG.mediapipeMinConfidence,
       minPosePresenceConfidence: POSE_CONFIG.mediapipeMinConfidence,
       minTrackingConfidence: POSE_CONFIG.mediapipeMinConfidence,
-    });
+    };
+    try {
+      this.landmarker = await PoseLandmarker.createFromOptions(vision, options);
+    } catch (error) {
+      if (error instanceof TypeError) throw error;
+      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+        ...options, baseOptions: { ...options.baseOptions, delegate: 'CPU' },
+      });
+    }
     onProgress?.(strings.loading.statusReady);
   }
 

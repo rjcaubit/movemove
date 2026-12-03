@@ -1,8 +1,11 @@
+import { assessFrame } from '../coach/assessment.ts';
+import { avatar } from '../coach/avatar.ts';
+import { finishCoach } from '../coach/store.ts';
 import { h, clear, icon, ring, COLORS } from '../ui/dom.ts';
 import { navigate } from '../router.ts';
 import { appState, type ChallengeSpec } from '../state.ts';
 import { CameraView } from '../ui/cameraView.ts';
-import { createFigure, type GuideFigure } from '../ui/figure.ts';
+import { createFigure } from '../ui/figure.ts';
 import { getPoseRuntime } from '../../pose/runtime.ts';
 import { detectIssueFor, FramingStabilizer, type FramingIssue, type FramingMode } from '../../pose/bodyFraming.ts';
 import type { PoseFrame } from '../../pose/types.ts';
@@ -84,6 +87,8 @@ export function sessionScreen(root: HTMLElement): () => void {
   let stability = 0;
   let cameraFailed = false;
   let disposed = false;
+  let finishing = false;
+  let endingEarly = false;
   let overlay: HTMLElement | null = null;
   let repDet: RepDetector | null = null;
   let holdDet: HoldDetector | null = null;
@@ -93,7 +98,10 @@ export function sessionScreen(root: HTMLElement): () => void {
   let everHeld = false;
   let wasHolding = false;
   let viewKey: ViewKey | null = null;
-  let figures: GuideFigure[] = [];
+  let figures: {destroy:()=>void}[] = [];
+  const coachSession=req.kind==='workout'?req.coach:undefined;
+  const assessments=new Map<number,{confidence:number;coverage:number;n:number}>();
+  let frameUsable=true; let latestFrameAt=0;
   let refs: Record<string, HTMLElement | SVGElement> = {};
   let ringCtl: ReturnType<typeof ring> | null = null;
   let rafId: number | null = null;
@@ -141,6 +149,7 @@ export function sessionScreen(root: HTMLElement): () => void {
     cam.setFrame(f);
     if (stage === 'prepare') { handlePrepare(f); return; }
     if (stage !== 'run' || runner.phase !== 'exercise' || runner.paused) return;
+    if(coachSession){const det=holdDet??repDet;const a=assessFrame(f,det?.focusJoints??[]);latestFrameAt=performance.now();frameUsable=a.usable;const prev=assessments.get(runner.index)??{confidence:0,coverage:0,n:0};prev.confidence+=a.confidence;prev.coverage+=a.coverage;prev.n++;assessments.set(runner.index,prev);if(!a.usable){runner.hold(false,0);return;}}
     if (holdDet) {
       const holding = holdDet.process(f);
       applyHold(holding, holdDet.liveAmplitude);
@@ -255,29 +264,34 @@ export function sessionScreen(root: HTMLElement): () => void {
         announceBlock();
       }
     } else if (e.type === 'done') {
-      finish(false);
+      finish(endingEarly);
     }
   });
 
   // ---------------------------------------------------------------- fim
   function finish(aborted: boolean): void {
-    if (disposed) return;
+    if (disposed || finishing) return;
+    finishing = true;
     const summary = summarize(runner);
     const hadActivity = summary.totalReps > 0 || runner.results.some((r) => r.holdMs > 0);
     coach.say(aborted ? LINES.aborted : isChallenge ? LINES.challengeDone : LINES.workoutDone);
     if (req!.kind === 'workout') {
       if (aborted && !hadActivity) { navigate('/', true); return; }
       const w = req!.workout;
+      if (req!.coach) {
+        const completed = runner.results.filter((b,i) => !b.skipped && (w.blocks[i].targetReps !== undefined ? b.reps >= w.blocks[i].targetReps! : b.holdMs >= w.blocks[i].durationMs * 0.9)).length;
+        finishCoach(req!.coach.planId, req!.coach.dayId, { source: 'camera', completed: aborted ? Math.min(completed, Math.max(0, runner.results.length - 1)) : completed, total: runner.results.length, reps: summary.totalReps, seconds: Math.round(summary.durationMs / 1000), at: Date.now(),blocks:runner.results.map((b,i)=>{const a=assessments.get(i);return{exerciseId:b.exerciseId,reps:b.reps,seconds:Math.round(b.activeMs/1000),completed:!b.skipped&&(w.blocks[i].targetReps!==undefined?b.reps>=w.blocks[i].targetReps!:b.holdMs>=w.blocks[i].durationMs*.9),...(a&&a.n?{confidence:a.confidence/a.n,coverage:a.coverage/a.n,...(a.coverage/a.n>=.75?{amplitude:b.amplitude}:{})}:{})};}) });
+      }
       const at = Date.now();
-      saveLastWorkout(w);
+      if (!req!.coach) saveLastWorkout(w);
       addHistory({
         id: `h${at.toString(36)}`, kind: 'treino', at, title: workoutTitle(w.options),
-        durationMs: summary.durationMs, reps: summary.totalReps, amplitude: summary.amplitude, options: w.options,
+        durationMs: summary.durationMs, reps: summary.totalReps, amplitude: summary.amplitude, options: w.options,measurementSource:'camera', ...(req?.coach ? { coachOrigin: 'cycle' as const } : {}),
         blocks: summary.blocks.map((b) => ({ exerciseId: b.exerciseId, reps: b.reps, holdMs: b.holdMs, amplitude: b.amplitude, skipped: b.skipped })),
       });
       // Marca do desafio "treino inteiro" (só reps com boa amplitude).
-      if (!aborted) recordMark({ exercicio: 'treino', modo: 'treino_total', alvo: optionsToTarget(w.options, w.seed) }, summary.validReps);
-      appState.lastWorkoutOutcome = { workout: w, summary, at };
+      if (!aborted && !req!.coach) recordMark({ exercicio: 'treino', modo: 'treino_total', alvo: optionsToTarget(w.options, w.seed) }, summary.validReps);
+      appState.lastWorkoutOutcome = { workout: w, summary, at, coach: !!req!.coach,coachRef:req!.coach };
       navigate('/resumo', true);
       return;
     }
@@ -314,7 +328,7 @@ export function sessionScreen(root: HTMLElement): () => void {
     runner.pause();
     const endLabel = isChallenge ? 'Encerrar desafio' : 'Encerrar treino';
     const resume = h('button', { class: `btn ${exit ? 'btn-secondary' : 'btn-primary'}`, style: exit ? 'border:1px solid var(--mm-line)' : '', on: { click: () => { closeOverlay(); runner.resume(); } } }, 'Continuar');
-    const end = h('button', { class: `btn ${exit ? 'btn-primary' : 'btn-secondary'}`, style: exit ? '' : 'border:1px solid var(--mm-line)', on: { click: () => { closeOverlay(); runner.finish(); finish(true); } } }, endLabel);
+    const end = h('button', { class: `btn ${exit ? 'btn-primary' : 'btn-secondary'}`, style: exit ? '' : 'border:1px solid var(--mm-line)', on: { click: () => { closeOverlay(); endingEarly = true; runner.finish(); finish(true); } } }, endLabel);
     overlay = h('div', { class: 'overlay' },
       h('div', { class: 'sheet' },
         h('div', { class: 'h2' }, exit ? (isChallenge ? 'Sair do desafio?' : 'Sair do treino?') : 'Pausado'),
@@ -333,6 +347,7 @@ export function sessionScreen(root: HTMLElement): () => void {
         h('div', { class: 'h2' }, 'Câmera indisponível'),
         h('div', { class: 'body' }, cameraErrorText(err)),
         h('button', { class: 'btn btn-primary', on: { click: () => { closeOverlay(); startCamera(); } } }, 'Tentar de novo'),
+        coachSession?h('button',{class:'btn btn-secondary',on:{click:()=>navigate(`/coach/treino/${coachSession.dayId}`,true)}},'Continuar sem câmera'):null,
         debug ? h('button', { class: 'btn btn-secondary', style: 'border:1px solid var(--mm-line)', on: { click: () => { closeOverlay(); beginCountdown(); } } }, 'Continuar sem câmera (debug)') : null,
         h('button', { class: 'btn btn-ghost', on: { click: () => navigate(isChallenge ? '/desafios' : '/', true) } }, 'Voltar'),
       ));
@@ -439,7 +454,7 @@ export function sessionScreen(root: HTMLElement): () => void {
     const ex = exAt(runner.index);
     cam.el.className = 'cam';
     // Boneco pequeno no canto, pra pessoa espelhar o movimento.
-    const fig = createFigure(ex?.poseKeyframes ?? 'squat', { size: 76 });
+    const fig = coachSession&&ex?avatar(ex,100,true):createFigure(ex?.poseKeyframes ?? 'squat', { size: 76 });
     figures.push(fig);
     refs.meta = h('div', { class: 'r-meta' });
     refs.chip = h('div', { class: 'r-chip' });
@@ -472,7 +487,7 @@ export function sessionScreen(root: HTMLElement): () => void {
   function buildRunLand(): void {
     const ex = exAt(runner.index);
     cam.el.className = 'cam';
-    const fig = createFigure(ex?.poseKeyframes ?? 'squat', { size: 240, stroke: 3.5 });
+    const fig = coachSession&&ex?avatar(ex,240,true):createFigure(ex?.poseKeyframes ?? 'squat', { size: 240, stroke: 3.5 });
     figures.push(fig);
     ringCtl = ring(72, 7, COLORS.track);
     refs.meta = h('div', { class: 'small', style: 'font-size:13px' });
@@ -562,7 +577,7 @@ export function sessionScreen(root: HTMLElement): () => void {
   }
 
   function skipOrEnd(): void {
-    if (isChallenge) { runner.finish(); finish(true); return; }
+    if (isChallenge) { endingEarly = true; runner.finish(); finish(true); return; }
     runner.skip();
   }
 
@@ -658,10 +673,11 @@ export function sessionScreen(root: HTMLElement): () => void {
       cue = good ? ex.dicas.bom : ex.dicas.raso;
       sub = `amplitude ${Math.round(lastRepAmp * 100)}%${lastRepCounted ? '' : ' · não contou'}`;
     }
+    if(coachSession&&(!frameUsable||performance.now()-latestFrameAt>1000)){cue='Avaliação inconclusiva: ajuste a câmera';sub='Articulações pouco visíveis';color=COLORS.skeleton;setText('state','Rastreamento insuficiente');}
     ringCtl?.set(ampValue, color);
     setText('cue', cue);
     setText('cueSub', sub);
-    setText('ampPct', `${Math.round(ampValue * 100)}%`);
+    setText('ampPct',coachSession&&(!frameUsable||performance.now()-latestFrameAt>1000)?'—':`${Math.round(ampValue * 100)}%`);
     setText('ampGoal', `meta ${Math.round(CHALLENGE_MIN_AMPLITUDE * 100)}%`);
     const cueEl = refs.cue as HTMLElement | undefined;
     if (cueEl) cueEl.style.color = color === COLORS.skeleton ? '#fff' : color;
@@ -689,6 +705,7 @@ export function sessionScreen(root: HTMLElement): () => void {
   let lastExerciseKey = '';
   function frame(now: number): void {
     if (disposed) return;
+    if(coachSession&&now-latestFrameAt>1000)runner.hold(false,0);
     if (stage === 'run') runner.tick(now);
     if (disposed) return;
     const fb = refs.fitBtn as HTMLElement | undefined;
@@ -737,6 +754,7 @@ export function sessionScreen(root: HTMLElement): () => void {
   const clock = window.setInterval(() => {
     if (disposed) return;
     const now = performance.now();
+    if(coachSession&&now-latestFrameAt>1000)runner.hold(false,0);
     if (stage === 'run') runner.tick(now);
     else if (stage === 'countdown' && now - countdownStart > COUNTDOWN_MS + 400) startRun();
   }, 200);

@@ -13,6 +13,8 @@ export interface HistoryEntry {
   durationMs: number;
   reps: number;
   amplitude: number;
+  coachOrigin?: 'cycle' | 'routine' | 'practice';
+  measurementSource?: 'manual' | 'camera' | 'mixed';
   options?: WorkoutOptions;
   blocks?: HistoryBlock[];
   /** Desafio: texto curto do resultado ("venceu Rafael", "sua marca"). */
@@ -32,8 +34,13 @@ export function listHistory(): HistoryEntry[] {
 
 export function addHistory(entry: HistoryEntry): void {
   const items = listHistory();
+  if (items.some(item => item.id === entry.id)) return;
   items.unshift(entry);
   writeJSON(KEYS.history, V, items.slice(0, MAX));
+}
+
+export function clearCoachHistory(): void {
+  writeJSON(KEYS.history, V, listHistory().filter(entry => !entry.coachOrigin));
 }
 
 export interface WeekDay { label: string; key: string; minutes: number; count: number; isToday: boolean }

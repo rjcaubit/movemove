@@ -6,10 +6,10 @@ import type { SessionSummary } from './services/sessionRunner.ts';
 export interface ChallengeSpec { exercicio: string; modo: ChallengeMode; alvo: number | WorkoutTarget }
 
 export type SessionRequest =
-  | { kind: 'workout'; workout: Workout }
+  | { kind: 'workout'; workout: Workout; coach?: { planId: string; dayId: string } }
   | { kind: 'challenge'; spec: ChallengeSpec; purpose: 'mark' | 'accept'; incoming?: ChallengePayload };
 
-export interface WorkoutOutcome { workout: Workout; summary: SessionSummary; at: number }
+export interface WorkoutOutcome { workout: Workout; summary: SessionSummary; at: number; coach?: boolean; coachRef?: {planId:string;dayId:string} }
 
 export interface ChallengeOutcome {
   spec: ChallengeSpec;

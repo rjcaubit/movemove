@@ -18,9 +18,9 @@ export function historyScreen(root: HTMLElement): void {
 
   const rows = items.slice(0, 60).map((e) => {
     const sub = e.kind === 'treino'
-      ? `${fmtRelativeDay(e.at)} · ${fmtClock(e.durationMs)} · ${e.reps} reps`
+      ? `${fmtRelativeDay(e.at)} · ${fmtClock(e.durationMs)} · ${e.reps} reps${e.measurementSource === 'manual' ? ' · Manual' : e.measurementSource==='mixed'?' · Misto':''}`
       : `${fmtRelativeDay(e.at)} · ${e.markLabel ?? ''}${e.resultLabel ? ` · ${e.resultLabel}` : ''}`;
-    const right = e.kind === 'desafio' && e.record
+    const right = e.measurementSource === 'manual'||e.measurementSource==='mixed' ? h('div', { class: 'small' }, e.measurementSource==='mixed'?'Medição mista':'Sem medição') : e.kind === 'desafio' && e.record
       ? h('div', { style: 'font-size:14px;font-weight:600;color:var(--mm-accent)' }, 'recorde')
       : h('div', { style: `font-size:14px;font-weight:600;color:${e.amplitude >= CHALLENGE_MIN_AMPLITUDE ? 'var(--mm-good)' : 'var(--mm-warn)'}` }, fmtPct(e.amplitude));
     return h('div', { class: 'card card-row', style: 'border-radius:22px;padding:16px 20px' },

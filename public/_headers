@@ -9,3 +9,14 @@
 /wasm/*.js
   Content-Type: application/javascript
   Cache-Control: public, max-age=31536000, immutable
+
+/app/*
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/offline-manifest.json
+  Cache-Control: no-cache, no-store, must-revalidate

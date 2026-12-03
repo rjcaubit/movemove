@@ -15,6 +15,7 @@ export class PoseRuntime {
   private readonly subs2 = new Set<(f: PoseFrame) => void>();
   private modelPromise: Promise<void> | null = null;
   private startPromise: Promise<void> | null = null;
+  private startGeneration = 0;
   private running = false;
   /** Incrementa a cada stop(): um start em andamento de geração antiga se desfaz. */
   private generation = 0;
@@ -39,8 +40,15 @@ export class PoseRuntime {
   /** Carrega modelo (1x), abre câmera e inicia o loop. Idempotente. */
   ensureStarted(onProgress?: (msg: string) => void, camera?: { wide?: boolean; portrait?: boolean; deviceId?: string }): Promise<void> {
     if (this.running) return Promise.resolve();
-    if (this.startPromise) return this.startPromise;
     const gen = this.generation;
+    if (this.startPromise) {
+      if (this.startGeneration === gen) return this.startPromise;
+      return this.startPromise.catch(() => {}).then(() => {
+        if (gen !== this.generation) throw new DOMException('Câmera cancelada', 'AbortError');
+        return this.ensureStarted(onProgress, camera);
+      });
+    }
+    this.startGeneration = gen;
     this.startPromise = (async () => {
       if (!this.modelPromise) this.modelPromise = this.detector.loadModel(onProgress);
       try {

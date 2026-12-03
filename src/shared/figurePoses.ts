@@ -2,9 +2,9 @@
  * Poses paramétricas do boneco guia — sem dependência de renderer.
  *
  * - `ANIMATORS` (vista frontal, ângulos de junta) veio de `game/ui/demoFigure.ts`
- *   e continua alimentando o DemoFigure do Phaser.
+ *   e cobre os exercícios cuja direção fica clara de frente.
  * - `GUIDE_ANIMATIONS` devolve um `Skeleton` (pontos) pronto pra qualquer
- *   renderer (SVG no app, futuramente react-native-svg). Exercícios de perfil
+ *   renderer (SVG no app e Graphics no Phaser). Exercícios de perfil
  *   (agachamento, flexão, prancha…) são keyframes de pontos interpolados.
  *
  * Sistema de coordenadas: origem no centro do quadril em pé, y cresce pra baixo,
@@ -41,118 +41,16 @@ const tri = (t: number, period: number): number => {
 const swing = (t: number, period: number): number => Math.sin((t / period) * Math.PI * 2);
 
 export const ANIMATORS: Record<string, Animator> = {
-  trunkRotation: (t) => ({
-    ...NEUTRAL_POSE,
-    raShoulder: 90 * DEG, raElbow: -80 * DEG,
-    laShoulder: 90 * DEG, laElbow: -80 * DEG,
-    tilt: swing(t, 2000) * 18 * DEG,
-  }),
-
-  highKneeHandsHead: (t) => {
-    const p = swing(t, 1000);
-    const left = p > 0;
-    return {
-      ...NEUTRAL_POSE,
-      // Braços quase verticais e antebraço dobra PRA DENTRO (mãos na cabeça)
-      laShoulder: 165 * DEG, laElbow: 80 * DEG,
-      raShoulder: 165 * DEG, raElbow: 80 * DEG,
-      llHip: left ? 70 * DEG * Math.abs(p) : 0,
-      llKnee: left ? -100 * DEG * Math.abs(p) : 0,
-      rlHip: !left ? 70 * DEG * Math.abs(p) : 0,
-      rlKnee: !left ? -100 * DEG * Math.abs(p) : 0,
-    };
-  },
-
-  elbowToKneeSide: (t) => {
-    const p = swing(t, 1200);
-    const left = p > 0;
-    const m = Math.abs(p);
-    return {
-      ...NEUTRAL_POSE,
-      laShoulder: left ? (60 + 60 * m) * DEG : 30 * DEG,
-      laElbow: left ? -110 * DEG * m : -20 * DEG,
-      raShoulder: !left ? (60 + 60 * m) * DEG : 30 * DEG,
-      raElbow: !left ? -110 * DEG * m : -20 * DEG,
-      llHip: left ? 50 * DEG * m : 0,
-      llKnee: left ? -70 * DEG * m : 0,
-      rlHip: !left ? 50 * DEG * m : 0,
-      rlKnee: !left ? -70 * DEG * m : 0,
-      tilt: p * 8 * DEG,
-    };
-  },
-
   lateralStretch: (t) => {
-    const p = swing(t, 2400);
-    const left = p > 0;
+    const p = swing(t, 3200);
+    const transition = (p + 1) / 2;
     return {
       ...NEUTRAL_POSE,
-      laShoulder: left ? 175 * DEG : 10 * DEG,
-      raShoulder: !left ? 175 * DEG : 10 * DEG,
-      tilt: -p * 22 * DEG,
-    };
-  },
-
-  lungeArmsUp: (t) => {
-    const p = tri(t, 1600);
-    const phase = swing(t, 3200) > 0 ? 1 : -1;
-    return {
-      ...NEUTRAL_POSE,
-      laShoulder: (40 + 130 * p) * DEG,
-      raShoulder: (40 + 130 * p) * DEG,
-      llHip: phase > 0 ? 35 * DEG * p : -10 * DEG * p,
-      llKnee: phase > 0 ? -40 * DEG * p : 0,
-      rlHip: phase < 0 ? 35 * DEG * p : -10 * DEG * p,
-      rlKnee: phase < 0 ? -40 * DEG * p : 0,
-      oy: -8 * (1 - p),
-    };
-  },
-
-  squatLateralShift: (t) => {
-    const sq = tri(t, 1200);
-    const shift = swing(t, 2400);
-    return {
-      ...NEUTRAL_POSE,
-      laShoulder: 70 * DEG, laElbow: -60 * DEG,
-      raShoulder: 70 * DEG, raElbow: -60 * DEG,
-      llHip: 25 * DEG * sq, llKnee: -55 * DEG * sq,
-      rlHip: 25 * DEG * sq, rlKnee: -55 * DEG * sq,
-      ox: shift * 14,
-      oy: 18 * sq,
-    };
-  },
-
-  crossKick: (t) => {
-    const p = swing(t, 1100);
-    const leftPhase = p > 0; // perna ESQ chuta + braço DIR cruza pra esquerda
-    const m = Math.abs(p);
-    return {
-      ...NEUTRAL_POSE,
-      // Braço cruza o corpo: ângulo NEGATIVO (mirror inverte → vai pro lado oposto)
-      laShoulder: !leftPhase ? -(50 + 60 * m) * DEG : 25 * DEG,
-      raShoulder: leftPhase ? -(50 + 60 * m) * DEG : 25 * DEG,
-      // Perna sobe alta (chute frontal)
-      llHip: leftPhase ? 130 * DEG * m : 0,
-      rlHip: !leftPhase ? 130 * DEG * m : 0,
-      tilt: p * 6 * DEG,
-    };
-  },
-
-  twistKneePull: (t) => {
-    const p = swing(t, 1400);
-    const leftKnee = p > 0;  // joelho ESQ sobe + cotovelo DIR cruza pra esquerda
-    const m = Math.abs(p);
-    return {
-      ...NEUTRAL_POSE,
-      // Cotovelo cruza pro lado oposto: ângulo NEGATIVO no ombro do braço cruzante
-      laShoulder: !leftKnee ? -(60 + 50 * m) * DEG : 25 * DEG,
-      laElbow: !leftKnee ? -90 * DEG * m : -20 * DEG,
-      raShoulder: leftKnee ? -(60 + 50 * m) * DEG : 25 * DEG,
-      raElbow: leftKnee ? -90 * DEG * m : -20 * DEG,
-      llHip: leftKnee ? 60 * DEG * m : 0,
-      llKnee: leftKnee ? -90 * DEG * m : 0,
-      rlHip: !leftKnee ? 60 * DEG * m : 0,
-      rlKnee: !leftKnee ? -90 * DEG * m : 0,
-      tilt: -p * 10 * DEG,
+      // Keep the pelvis and legs still; lean the ribcage from the hip.
+      // The arm on the side opposite the bend reaches overhead.
+      laShoulder: (175 - transition * 165) * DEG,
+      raShoulder: (10 + transition * 165) * DEG,
+      tilt: -p * 28 * DEG,
     };
   },
 
@@ -186,6 +84,8 @@ export interface Skeleton {
   far: Pt[][];
   /** Articulações marcadas com ponto. */
   joints: Pt[];
+  /** Equipamento que acompanha o movimento. */
+  props?: Pt[][];
 }
 
 export const FIG = {
@@ -331,6 +231,7 @@ export function lerpSkeleton(a: Skeleton, b: Skeleton, k: number): Skeleton {
     near: lerpLines(a.near, b.near, k),
     far: lerpLines(a.far, b.far, k),
     joints: a.joints.map((p, i) => lerpPt(p, b.joints[i] ?? p, k)),
+    ...(a.props && { props: lerpLines(a.props, b.props ?? a.props, k) }),
   };
 }
 
@@ -368,6 +269,56 @@ const standSide = (armsForward = 0): Skeleton => {
   return side({ hip: STAND_HIP, tilt: 0, handNear: armsForward ? hand : hangHands(STAND_HIP, 0), footNear: { x: 0, y: G } });
 };
 
+
+function highKneeSide(near: boolean, lift = true): Skeleton {
+  const planted = { x: -4, y: G };
+  const raised = lift ? { x: 36, y: G - 48 } : { x: 4, y: G };
+  return side({
+    hip: STAND_HIP, tilt: 0,
+    handNear: { x: -10, y: -54 }, handFar: { x: -14, y: -55 },
+    elbowBend: -1,
+    footNear: near ? raised : planted, footFar: near ? planted : raised,
+  });
+}
+
+function marchSide(near: boolean): Skeleton {
+  const raised = { x: 30, y: G - 33 };
+  const planted = { x: -4, y: G };
+  const forwardArm = { x: 27, y: 21 };
+  const backArm = { x: -15, y: 30 };
+  return side({
+    hip: STAND_HIP, tilt: 1,
+    handNear: near ? backArm : forwardArm, handFar: near ? forwardArm : backArm,
+    footNear: near ? raised : planted, footFar: near ? planted : raised,
+  });
+}
+
+export const controlledMarch = keyLoop([standSide(), marchSide(true), standSide(), marchSide(false)], 1900);
+
+function crossKickSide(near: boolean, extended: boolean): Skeleton {
+  const raised = extended ? { x: 87, y: STAND_HIP.y - 21 } : { x: 36, y: G - 48 };
+  const planted = { x: -4, y: G };
+  const reaching = extended ? { x: raised.x + 8, y: raised.y + 3 } : { x: 33, y: -14 };
+  const otherHand = { x: -12, y: 20 };
+  return side({
+    hip: STAND_HIP, tilt: extended ? 30 : 4,
+    handNear: near ? otherHand : reaching, handFar: near ? reaching : otherHand,
+    footNear: near ? raised : planted, footFar: near ? planted : raised,
+  });
+}
+
+function lungeWithArms(near: boolean): Skeleton {
+  const hip = { x: 26, y: STAND_HIP.y + 31 };
+  const lead = { x: 66, y: G };
+  const trail = { x: -16, y: G };
+  return side({
+    hip, tilt: 4,
+    handNear: { x: 33, y: hip.y - FIG.TORSO - 70 },
+    handFar: { x: 29, y: hip.y - FIG.TORSO - 67 },
+    footNear: near ? lead : trail, footFar: near ? trail : lead,
+  });
+}
+
 const squatBottom = ((): Skeleton => {
   const hip = { x: -26, y: STAND_HIP.y + 44 };
   const tilt = 38;
@@ -376,49 +327,104 @@ const squatBottom = ((): Skeleton => {
   return side({ hip, tilt, handNear: { x: shoulder.x + 70, y: shoulder.y - 4 }, footNear: { x: 0, y: G } });
 })();
 
-const lungeBase = (depth: number): Skeleton => {
-  const hip = { x: 0, y: STAND_HIP.y + 8 + depth * 34 };
+
+const lungePose = (near: boolean, depth: number): Skeleton => {
+  const hip = { x: 32, y: STAND_HIP.y + depth };
+  const lead = { x: 66, y: G };
+  const trail = { x: -8, y: G };
   return side({
-    hip, tilt: 4,
-    handNear: hangHands(hip, 4),
-    footNear: { x: 38, y: G },
-    footFar: { x: -44, y: G },
-    heelLift: 0,
+    hip, tilt: 5, handNear: hangHands(hip, 5),
+    footNear: near ? lead : trail, footFar: near ? trail : lead,
   });
 };
 
-/** Afundo: perna de trás com joelho quase no chão (IK com pé de trás na ponta). */
-const lungeDown = ((): Skeleton => {
-  const s = lungeBase(1);
-  return s;
-})();
+const forwardLunge = keyLoop([
+  standSide(), lungePose(true, 17), lungePose(true, 35), lungePose(true, 17),
+  standSide(), lungePose(false, 17), lungePose(false, 35), lungePose(false, 17),
+], 4200, .12);
 
-const pushup = (beta: number, handX: number): Skeleton => {
-  const feet = { x: -92, y: G };
-  const b = (beta * Math.PI) / 180;
-  const hip = { x: feet.x + Math.cos(b) * FIG.LEG * 2, y: feet.y - 4 - Math.sin(b) * FIG.LEG * 2 };
-  return side({
-    hip, tilt: 90 - beta,
-    handNear: { x: handX, y: G },
-    elbowBend: 1,
-    footNear: feet,
-    kneeBend: 1,
-  });
+const FLOOR_HAND = { x: 67, y: G };
+const INCLINE_HAND = { x: 56, y: 75 };
+const DIP_HAND = { x: -44, y: 77 };
+const WALL_HAND = { x: 68, y: -14 };
+
+const pressPose = (angle: number, hands: Pt, feetX: number): Skeleton => {
+  const foot = { x: feetX, y: G };
+  const b = angle * DEG;
+  const hip = { x: foot.x + Math.cos(b) * (FIG.LEG * 2 - 1), y: G - 4 - Math.sin(b) * (FIG.LEG * 2 - 1) };
+  return side({ hip, tilt: 90 - angle, handNear: hands, elbowBend: 1, footNear: foot, kneeBend: 1 });
 };
 
-const plank = (wobble: number): Skeleton => {
-  const beta = 12.5 + wobble;
-  const feet = { x: -96, y: G };
-  const b = (beta * Math.PI) / 180;
-  const hip = { x: feet.x + Math.cos(b) * FIG.LEG * 2, y: feet.y - 4 - Math.sin(b) * FIG.LEG * 2 };
-  const sh = { x: hip.x + Math.cos(b) * FIG.TORSO, y: hip.y - Math.sin(b) * FIG.TORSO };
-  return side({
-    hip, tilt: 90 - beta,
-    handNear: { x: sh.x + 34, y: G - 2 },
-    elbowBend: 1,
-    footNear: feet,
-    kneeBend: 1,
+function forearmHold(lateral = false): Skeleton {
+  const angle = Math.asin((FIG.ARM - 4) / (FIG.LEG * 2 + FIG.TORSO)) / DEG;
+  const pose = pressPose(angle, FLOOR_HAND, -92);
+  const shoulder = pose.near[0][1];
+  const elbow = { x: shoulder.x, y: G };
+  const wrist = { x: elbow.x + FIG.ARM, y: G };
+  const supportingArm = [shoulder, elbow, wrist];
+  pose.near[1] = supportingArm;
+  if (lateral) {
+    pose.far[0] = [shoulder, { x: shoulder.x - 12, y: shoulder.y - 26 }, { x: shoulder.x - 24, y: shoulder.y - 54 }];
+    pose.far[1] = pose.far[1].map(point => ({ x: point.x, y: point.y - 5 }));
+  } else {
+    pose.far[0] = supportingArm;
+  }
+  pose.joints[1] = elbow;
+  pose.joints[2] = wrist;
+  return pose;
+}
+
+function sitAgainstWall(): Skeleton {
+  const hip = { x: -30, y: G - FIG.LEG };
+  const pose = side({
+    hip, tilt: 0, handNear: { x: 4, y: hip.y - 12 }, footNear: { x: 15, y: G },
   });
+  const knee = { x: 15, y: hip.y };
+  pose.joints[4] = knee;
+  pose.near[2][1] = pose.far[1][1] = knee;
+  return pose;
+}
+
+function wallPress(angle: number): Skeleton {
+  const radians = angle * DEG;
+  const foot = { x: -65, y: G };
+  const hip = { x: foot.x + Math.sin(radians) * 92, y: G - Math.cos(radians) * 92 };
+  return side({ hip, tilt: angle, handNear: WALL_HAND, elbowBend: 1, footNear: foot, kneeBend: 1 });
+}
+
+export const wallPushUp = keyLoop([wallPress(23), wallPress(39)], 2400, .18);
+
+
+export function bandRow(time: number): Skeleton {
+  const progress = (1 - Math.cos(time / 2800 * 2 * Math.PI)) / 2;
+  return side({
+    hip: STAND_HIP, tilt: 0, elbowBend: 1,
+    handNear: { x: 64 - 54 * progress, y: -7 + 14 * progress },
+    footNear: { x: 0, y: G }, footFar: { x: -7, y: G },
+  });
+}
+
+export const GUIDE_PROPS: Readonly<Partial<Record<string, Pt[][]>>> = {
+  wallSit: [[{ x: -33, y: -6 }, { x: -33, y: G }]],
+  coachWallPush: [[{ x: WALL_HAND.x, y: -62 }, { x: WALL_HAND.x, y: G }]],
+  dip: [
+    [{ x: DIP_HAND.x - 42, y: DIP_HAND.y }, DIP_HAND, { x: DIP_HAND.x, y: G }],
+    [{ x: DIP_HAND.x - 36, y: G }, { x: DIP_HAND.x - 36, y: 26 }],
+  ],
+  inclinePushup: [
+    [INCLINE_HAND, { x: INCLINE_HAND.x + 42, y: INCLINE_HAND.y }, { x: INCLINE_HAND.x + 42, y: 26 }],
+    [INCLINE_HAND, { x: INCLINE_HAND.x, y: G }],
+    [{ x: INCLINE_HAND.x + 42, y: INCLINE_HAND.y }, { x: INCLINE_HAND.x + 42, y: G }],
+  ],
+  coachHang: [[{ x: -58, y: -99 }, { x: 58, y: -99 }]],
+  coachScapula: [[{ x: -58, y: -99 }, { x: 58, y: -99 }]],
+  coachPull: [[{ x: -58, y: -99 }, { x: 58, y: -99 }]],
+  coachBand: [[{ x: 93, y: 7 }, { x: 93, y: G }]],
+  'supino-halteres': [
+    [{ x: -88, y: G - 26 }, { x: 10, y: G - 26 }],
+    [{ x: -69, y: G - 26 }, { x: -69, y: G }],
+    [{ x: -4, y: G - 26 }, { x: -4, y: G }],
+  ],
 };
 
 const crunch = (elev: number): Skeleton => {
@@ -462,12 +468,12 @@ const burpeeFrames: Skeleton[] = [
   squatBottom,
   (() => { // agachado com mãos no chão
     const hip = { x: -20, y: STAND_HIP.y + 58 };
-    return side({ hip, tilt: 62, handNear: { x: 52, y: G }, footNear: { x: 0, y: G } });
+    return side({ hip, tilt: 62, handNear: FLOOR_HAND, footNear: { x: 0, y: G } });
   })(),
-  pushup(18, 60),
+  pressPose(24, FLOOR_HAND, -92),
   (() => { // de volta ao agachado
     const hip = { x: -20, y: STAND_HIP.y + 58 };
-    return side({ hip, tilt: 62, handNear: { x: 52, y: G }, footNear: { x: 0, y: G } });
+    return side({ hip, tilt: 62, handNear: FLOOR_HAND, footNear: { x: 0, y: G } });
   })(),
   (() => { // salto com braços pra cima
     const hip = { x: 0, y: STAND_HIP.y - 16 };
@@ -491,31 +497,6 @@ const jumpingJack = (t: number): FigurePose => {
 // --- Catálogo 2.1 -----------------------------------------------------------
 
 const easeTri = (t: number, period: number): number => ease(tri(t, period));
-
-const sumoSquat = (t: number): FigurePose => {
-  const k = easeTri(t, 2000);
-  return {
-    ...NEUTRAL_POSE,
-    laShoulder: 25 * DEG, laElbow: -110 * DEG, raShoulder: 25 * DEG, raElbow: -110 * DEG,
-    llHip: (26 + 20 * k) * DEG, llKnee: -(8 + 72 * k) * DEG,
-    rlHip: (26 + 20 * k) * DEG, rlKnee: -(8 + 72 * k) * DEG,
-    oy: 18 * k,
-  };
-};
-
-const lateralLunge = (t: number): FigurePose => {
-  const p = swing(t, 2600);
-  const m = ease(Math.abs(p));
-  const left = p > 0; // perna esquerda dobra, direita estica
-  return {
-    ...NEUTRAL_POSE,
-    laShoulder: 35 * DEG, laElbow: -70 * DEG, raShoulder: 35 * DEG, raElbow: -70 * DEG,
-    llHip: (left ? 12 + 12 * m : 20 + 28 * m) * DEG, llKnee: (left ? -70 * m : 0) * DEG,
-    rlHip: (!left ? 12 + 12 * m : 20 + 28 * m) * DEG, rlKnee: (!left ? -70 * m : 0) * DEG,
-    ox: (left ? -1 : 1) * 16 * m,
-    oy: 16 * m,
-  };
-};
 
 const skater = (t: number): FigurePose => {
   const p = swing(t, 1300);
@@ -576,7 +557,13 @@ const legRaise = (deg: number): Skeleton => {
   const hip = { x: -14, y: G - 8 };
   const a = (deg * Math.PI) / 180;
   const foot = { x: hip.x + Math.cos(a) * (FIG.LEG * 2 - 1), y: hip.y - Math.sin(a) * (FIG.LEG * 2 - 1) };
-  return side({ hip, tilt: -86, handNear: { x: hip.x - 18, y: G - 3 }, footNear: foot, kneeBend: -1 });
+  const pose = side({ hip, tilt: -90, handNear: { x: hip.x - 8, y: G - 3 }, footNear: foot, kneeBend: -1, headDir: -90 });
+  const shoulder = pose.near[0][1];
+  const arm = [shoulder, { x: shoulder.x + 34, y: G - 3 }, { x: shoulder.x + 67, y: G - 3 }];
+  pose.near[1] = pose.far[0] = arm;
+  pose.joints[1] = arm[1];
+  pose.joints[2] = arm[2];
+  return pose;
 };
 
 const superman = (lift: number): Skeleton => {
@@ -596,66 +583,310 @@ const dip = (depth: number): Skeleton => {
   const hip = { x: -30, y: 78 + depth * 34 };
   return side({
     hip, tilt: -4,
-    handNear: { x: -44, y: 82 }, elbowBend: 1,
-    footNear: { x: 58, y: G }, kneeBend: -1,
+    handNear: DIP_HAND, elbowBend: 1,
+    footNear: { x: 44, y: G }, kneeBend: -1,
   });
 };
 
-/** Flexão inclinada: mãos no assento da cadeira. */
-const inclinePushup = (beta: number): Skeleton => {
-  const feet = { x: -96, y: G };
-  const b = (beta * Math.PI) / 180;
-  const hip = { x: feet.x + Math.cos(b) * FIG.LEG * 2, y: feet.y - 4 - Math.sin(b) * FIG.LEG * 2 };
-  return side({ hip, tilt: 90 - beta, handNear: { x: 56, y: 84 }, elbowBend: 1, footNear: feet, kneeBend: 1 });
-};
 
-const wallSit = (breath: number): Skeleton => {
-  const hip = { x: -30, y: G - FIG.LEG + breath };
-  return side({ hip, tilt: 0, handNear: { x: -8, y: hip.y - 36 }, elbowBend: -1, footNear: { x: 16, y: G } });
-};
+function standingRotation(time: number): Skeleton {
+  const turn = swing(time, 2000);
+  const pose = frontSkeleton({ ...NEUTRAL_POSE, laShoulder: 78 * DEG, raShoulder: 78 * DEG, laElbow: -88 * DEG, raElbow: -88 * DEG });
+  const shoulderWidth = 1 - .4 * Math.abs(turn);
+  const centerShift = 8 * turn;
+  const width = (p: Pt): Pt => ({ x: centerShift + p.x * shoulderWidth, y: p.y });
+  const torso = pose.near[0];
+  pose.near[0] = [width(torso[0]), width(torso[1]), torso[2], torso[3], width(torso[4])];
+  pose.near[1] = pose.near[1].map(width);
+  pose.near[2] = pose.near[2].map(width);
+  pose.near[3] = pose.near[3].map(width);
+  pose.joints = pose.joints.map((point, index) => index < 4 ? width(point) : point);
+  pose.head = width(pose.head);
+  return pose;
+}
 
-const sidePlank = (wobble: number): Skeleton => {
-  const beta = 20 + wobble;
-  const feet = { x: -96, y: G };
-  const b = (beta * Math.PI) / 180;
-  const hip = { x: feet.x + Math.cos(b) * FIG.LEG * 2, y: feet.y - 4 - Math.sin(b) * FIG.LEG * 2 };
-  const sh = { x: hip.x + Math.cos(b) * FIG.TORSO, y: hip.y - Math.sin(b) * FIG.TORSO };
-  return side({
-    hip, tilt: 90 - beta,
-    handNear: { x: sh.x + 30, y: G - 2 }, handFar: { x: sh.x + 4, y: sh.y - FIG.ARM * 2 + 2 },
-    elbowBend: 1, footNear: feet, kneeBend: 1,
+function fixedFeet(pose: Skeleton, leftFoot: number, rightFoot: number, leftKnee: Pt, rightKnee: Pt): Skeleton {
+  pose.near[4] = [pose.near[4][0], leftKnee, { x: leftFoot, y: G }, { x: leftFoot - 8, y: G }];
+  pose.near[5] = [pose.near[5][0], rightKnee, { x: rightFoot, y: G }, { x: rightFoot + 8, y: G }];
+  pose.joints.splice(4, 4, leftKnee, pose.near[4][2], rightKnee, pose.near[5][2]);
+  return pose;
+}
+
+function lateralSquat(time: number): Skeleton {
+  const shift = swing(time, 2400);
+  const pose = frontSkeleton({
+    ...NEUTRAL_POSE, ox: 17 * shift, oy: 18,
+    laShoulder: 70 * DEG, raShoulder: 70 * DEG, laElbow: -65 * DEG, raElbow: -65 * DEG,
   });
-};
+  return fixedFeet(pose, -58, 58, { x: -48 + 4 * shift, y: G - 34 }, { x: 48 + 4 * shift, y: G - 34 });
+}
+
+function wideSquat(time: number): Skeleton {
+  const depth = easeTri(time, 2200);
+  const pose = frontSkeleton({
+    ...NEUTRAL_POSE, oy: 5 + 27 * depth,
+    laShoulder: 30 * DEG, raShoulder: 30 * DEG, laElbow: -105 * DEG, raElbow: -105 * DEG,
+  });
+  return fixedFeet(pose, -49, 49, { x: -40 - 7 * depth, y: G - 37 }, { x: 40 + 7 * depth, y: G - 37 });
+}
+
+function sideLunge(time: number): Skeleton {
+  const direction = swing(time, 2800);
+  const depth = Math.abs(direction);
+  const shift = 34 * direction;
+  const left = -22 - 53 * Math.max(0, -direction);
+  const right = 22 + 53 * Math.max(0, direction);
+  const pose = frontSkeleton({
+    ...NEUTRAL_POSE, ox: shift, oy: 29 * depth, tilt: -direction * .13,
+    laShoulder: 38 * DEG, raShoulder: 38 * DEG, laElbow: -95 * DEG, raElbow: -95 * DEG,
+  });
+  return fixedFeet(pose, left, right, { x: left + (shift / 2 + 5), y: G - 42 }, { x: right + (shift / 2 - 5), y: G - 42 });
+}
+
+
+function elbowKneeSameSide(time: number): Skeleton {
+  const direction = swing(time, 2400);
+  const progress = Math.abs(direction);
+  const pose = frontSkeleton({
+    ...NEUTRAL_POSE, tilt: direction * .16,
+    laShoulder: 55 * DEG, raShoulder: 55 * DEG, laElbow: -106 * DEG, raElbow: -106 * DEG,
+  });
+  if (progress === 0) return pose;
+  const left = direction < 0;
+  const arm = pose.near[left ? 2 : 3];
+  const leg = pose.near[left ? 4 : 5];
+  const side = left ? -1 : 1;
+  const knee = { x: leg[0].x + side * 42 * progress, y: leg[0].y + 46 - 63 * progress };
+  leg[1] = knee;
+  leg[2] = { x: leg[0].x + side * 10 * progress, y: G - 57 * progress };
+  arm[1] = lerpPt(arm[1], knee, progress);
+  arm[2] = { x: arm[1].x - side * 20, y: arm[1].y - 24 };
+  pose.joints = pose.near.slice(2).flatMap(line => line.slice(1, 3));
+  return pose;
+}
+
+function elbowKneeOpposite(time: number): Skeleton {
+  const direction = swing(time, 2400);
+  const progress = Math.abs(direction);
+  const near = direction >= 0;
+  const knee = { x: 42 * progress, y: STAND_HIP.y + 46 - 48 * progress };
+  const foot = { x: 24 * progress, y: G - 62 * progress };
+  const planted = { x: -4, y: G };
+  const pose = side({
+    hip: STAND_HIP, tilt: 9 * progress, handNear: { x: 8, y: -48 }, handFar: { x: -6, y: -50 },
+    footNear: near ? foot : planted, footFar: near ? planted : foot, elbowBend: -1,
+  });
+  const arm = near ? pose.far[0] : pose.near[1];
+  const leg = near ? pose.near[2] : pose.far[1];
+  leg[1] = knee;
+  arm[1] = lerpPt(arm[1], knee, progress);
+  pose.joints = [pose.near[0][1], pose.near[1][1], pose.near[1][2], STAND_HIP, pose.near[2][1], pose.near[2][2]];
+  return pose;
+}
 
 export type SkeletonAnimator = (t: number) => Skeleton;
 
 const fromFront = (a: Animator): SkeletonAnimator => (t) => frontSkeleton(a(t));
+
+function withDumbbells(pose: Skeleton): Skeleton {
+  pose.props = [pose.near[1][2], pose.far[0][2]].flatMap(wrist => [
+    [{ x: wrist.x - 11, y: wrist.y }, { x: wrist.x + 11, y: wrist.y }],
+    [{ x: wrist.x - 9, y: wrist.y - 5 }, { x: wrist.x - 9, y: wrist.y + 5 }],
+    [{ x: wrist.x + 9, y: wrist.y - 5 }, { x: wrist.x + 9, y: wrist.y + 5 }],
+  ]);
+  return pose;
+}
+
+function dumbbellBenchPose(pressed: boolean): Skeleton {
+  const hip = { x: -5, y: G - 32 };
+  const shoulder = { x: -75, y: hip.y };
+  const wristY = pressed ? 24 : 68;
+  const nearArm = [shoulder, pressed ? { x: -70, y: 60 } : { x: -42, y: 101 }, { x: pressed ? -66 : -42, y: wristY }];
+  const farShoulder = { x: -79, y: hip.y - 6 };
+  const farArm = [farShoulder, pressed ? { x: -81, y: 54 } : { x: -67, y: 82 }, { x: pressed ? -82 : -67, y: wristY - 10 }];
+  const nearLeg = [hip, { x: 39, y: 82 }, { x: 45, y: G }, { x: 57, y: G }];
+  const farLeg = [hip, { x: 31, y: 76 }, { x: 33, y: G }, { x: 44, y: G }];
+  return withDumbbells({
+    head: { x: -100, y: hip.y - 2 }, near: [[hip, shoulder, { x: -87, y: hip.y }], nearArm, nearLeg],
+    far: [farArm, farLeg], joints: [shoulder, nearArm[1], nearArm[2], hip, nearLeg[1], nearLeg[2]],
+  });
+}
+
+function romanianDeadlift(progress: number): Skeleton {
+  const hip = { x: -5 - 32 * progress, y: STAND_HIP.y + 9 * progress };
+  const tilt = 67 * progress;
+  const shoulderX = hip.x + Math.sin(tilt * DEG) * FIG.TORSO;
+  return withDumbbells(side({
+    hip, tilt, handNear: { x: shoulderX + 6, y: 36 + progress * 49 },
+    handFar: { x: shoulderX, y: 33 + progress * 48 }, footNear: { x: 0, y: G }, footFar: { x: -7, y: G },
+  }));
+}
+
+function dumbbellFrontRaise(progress: number): Skeleton {
+  const shoulder = { x: STAND_HIP.x, y: STAND_HIP.y - FIG.TORSO };
+  const angle = 90 * progress * DEG;
+  return withDumbbells(side({
+    hip: STAND_HIP, tilt: 0, handNear: polar(shoulder, angle, 70),
+    handFar: polar({ x: shoulder.x - 5, y: shoulder.y - 5 }, angle, 67),
+    footNear: { x: 2, y: G }, footFar: { x: -6, y: G },
+  }));
+}
+
+function coachSquat(depth: number, loaded: boolean): Skeleton {
+  const hip = { x: -depth * .56, y: STAND_HIP.y + depth };
+  const tilt = 2 + depth * .58;
+  const shoulder = polar(hip, Math.PI - tilt * DEG, FIG.TORSO);
+  const pose = side({
+    hip, tilt,
+    handNear: loaded ? { x: shoulder.x + 14, y: shoulder.y + 1 } : polar(shoulder, (12 + depth * 4) * DEG, 69),
+    handFar: loaded ? { x: shoulder.x + 3, y: shoulder.y - 3 } : polar(shoulder, (7 + depth * 4) * DEG, 67),
+    elbowBend: loaded ? 1 : -1, footNear: { x: 3, y: G }, footFar: { x: -6, y: G },
+  });
+  return loaded ? withDumbbells(pose) : pose;
+}
+
+function quadruped(): Skeleton {
+  const pose = side({
+    hip: { x: -30, y: G - 46 }, tilt: 90, headDir: 51,
+    handNear: { x: 40, y: G }, handFar: { x: 48, y: G }, footNear: { x: -72, y: G - 3 },
+  });
+  const shoulder = pose.near[0][1];
+  pose.near[1] = [shoulder, { x: 40, y: G - 23 }, { x: 40, y: G }];
+  pose.far[0] = [shoulder, { x: 43, y: G - 24 }, { x: 48, y: G }];
+  pose.near[2] = [pose.near[0][0], { x: -29, y: G }, { x: -70, y: G - 2 }, { x: -78, y: G }];
+  pose.far[1] = [pose.near[0][0], { x: -36, y: G - 3 }, { x: -77, y: G - 5 }, { x: -85, y: G - 3 }];
+  pose.joints[1] = pose.near[1][1];
+  pose.joints[2] = pose.near[1][2];
+  pose.joints[4] = pose.near[2][1];
+  pose.joints[5] = pose.near[2][2];
+  return pose;
+}
+
+function gluteKick(progress: number, near: boolean): Skeleton {
+  const pose = quadruped();
+  const hip = pose.near[0][0];
+  const knee = polar(hip, (-5 - 85 * progress) * DEG, 46);
+  const ankle = polar(knee, (-94 - 85 * progress) * DEG, 42);
+  const toe = polar(ankle, (-70 - 65 * progress) * DEG, 9);
+  if (near) {
+    pose.near[2] = [hip, knee, ankle, toe];
+    pose.joints[4] = knee;
+    pose.joints[5] = ankle;
+  } else {
+    pose.far[1] = [hip, knee, ankle, toe];
+  }
+  return pose;
+}
+
+function highPlank(offset = 0): Skeleton {
+  const hip = { x: offset - 3, y: G - 42 };
+  const tilt = 64;
+  const shoulder = polar(hip, (180 - tilt) * DEG, FIG.TORSO);
+  const pose = side({
+    hip, tilt, headDir: 65, handNear: { x: shoulder.x, y: G }, handFar: { x: shoulder.x + 8, y: G },
+    footNear: { x: offset - 80, y: G }, footFar: { x: offset - 88, y: G }, kneeBend: 1,
+  });
+  pose.near[2][1] = lerpPt(hip, pose.near[2][2], .5);
+  pose.far[1][1] = lerpPt(hip, pose.far[1][2], .5);
+  pose.joints[4] = pose.near[2][1];
+  return pose;
+}
+
+function plankSetup(nearExtended: boolean): Skeleton {
+  const pose = highPlank();
+  const hip = pose.near[0][0];
+  pose.far[1] = [hip, { x: -7, y: G - 3 }, { x: -47, y: G - 5 }, { x: -54, y: G - 3 }];
+  if (!nearExtended) {
+    pose.near[2] = [hip, { x: -1, y: G }, { x: -41, y: G - 2 }, { x: -48, y: G }];
+    pose.joints[4] = pose.near[2][1];
+    pose.joints[5] = pose.near[2][2];
+  }
+  return pose;
+}
+
+function downwardDog(plank: Skeleton): Skeleton {
+  return side({
+    hip: { x: -10, y: G - 84 }, tilt: 127, headDir: 53, elbowBend: -1,
+    handNear: plank.near[1][2], handFar: plank.far[0][2], footNear: plank.near[2][2], footFar: plank.far[1][2],
+  });
+}
+
+function hollow(raised: boolean): Skeleton {
+  const hip = { x: -11, y: G - 11 };
+  const shoulder = { x: -78, y: raised ? G - 33 : G - 11 };
+  const arm = [shoulder, { x: -43, y: G - (raised ? 42 : 18) }, { x: -8, y: G - (raised ? 48 : 19) }];
+  const leg = raised
+    ? [hip, { x: 32, y: G - 26 }, { x: 76, y: G - 40 }, { x: 85, y: G - 43 }]
+    : [hip, { x: 19, y: G - 44 }, { x: 50, y: G - 1 }, { x: 61, y: G }];
+  return {
+    head: { x: -102, y: raised ? G - 49 : G - 14 },
+    near: [[hip, shoulder, { x: -89, y: shoulder.y - 5 }], arm, leg],
+    far: [arm.map(p => ({ x: p.x, y: p.y - 4 })), leg.map(p => ({ x: p.x, y: p.y - 4 }))],
+    joints: [shoulder, arm[1], arm[2], hip, leg[1], leg[2]],
+  };
+}
+
+function partialBridge(lift: number): Skeleton {
+  const pose = bridge(lift);
+  const shoulder = { x: -74, y: G - 10 };
+  const arm = [shoulder, { x: -42, y: G - 2 }, { x: -9, y: G - 2 }];
+  pose.head = { x: -100, y: G - FIG.HEAD_R };
+  pose.near[0] = [pose.near[0][0], shoulder, { x: -87, y: G - 11 }];
+  pose.near[1] = pose.far[0] = arm;
+  pose.joints[0] = shoulder;
+  pose.joints[1] = arm[1];
+  pose.joints[2] = arm[2];
+  return pose;
+}
+
+function holdDemo(start: Skeleton, finish: Skeleton, duration = 1250): SkeletonAnimator {
+  return time => lerpSkeleton(start, finish, ease(Math.max(0, Math.min(1, time / duration))));
+}
+
+const plankFirstLeg = holdDemo(plankSetup(false), plankSetup(true), 625);
+const plankSecondLeg = holdDemo(plankSetup(true), highPlank(), 625);
+const dogStart = highPlank(39);
+
+/** Animações da biblioteca indexadas pelo ID do exercício. */
+export const LIBRARY_GUIDE_ANIMATIONS = {
+  'supino-halteres': keyLoop([dumbbellBenchPose(true), dumbbellBenchPose(false)], 3000, .23),
+  'terra-romeno': keyLoop([romanianDeadlift(0), romanianDeadlift(1)], 3400, .18),
+  'elevacao-frontal': keyLoop([dumbbellFrontRaise(0), dumbbellFrontRaise(1)], 2800, .18),
+  'agachamento-frontal-halteres': keyLoop([coachSquat(0, true), coachSquat(43, true)], 3200, .23),
+  'agachamento-parcial': keyLoop([coachSquat(0, false), coachSquat(13, false)], 2200, .18),
+  'prancha-alta': time => time < 625 ? plankFirstLeg(time) : plankSecondLeg(time - 625),
+  'hollow-hold': holdDemo(hollow(false), hollow(true)),
+  'ponte-gluteo-parcial': keyLoop([partialBridge(0), partialBridge(.3)], 2500, .23),
+  'cachorro-olhando-para-baixo': holdDemo(dogStart, downwardDog(dogStart), 1600),
+  'coice-gluteo': keyLoop([gluteKick(0, true), gluteKick(1, true), gluteKick(0, false), gluteKick(1, false)], 4200, .19),
+} satisfies Readonly<Record<string, SkeletonAnimator>>;
 
 /**
  * Uma animação por exercício do catálogo (chave = `poseKeyframes` do catálogo).
  * Período alinhado ao ritmo esperado de uma rep.
  */
 export const GUIDE_ANIMATIONS: Record<string, SkeletonAnimator> = {
-  trunkRotation: fromFront(ANIMATORS.trunkRotation),
-  highKneeHandsHead: fromFront(ANIMATORS.highKneeHandsHead),
-  elbowToKneeSide: fromFront(ANIMATORS.elbowToKneeSide),
+  trunkRotation: standingRotation,
+  highKneeHandsHead: keyLoop([highKneeSide(true, false), highKneeSide(true), highKneeSide(false, false), highKneeSide(false)], 1600),
+  elbowToKneeSide: elbowKneeSameSide,
   lateralStretch: fromFront(ANIMATORS.lateralStretch),
-  lungeArmsUp: fromFront(ANIMATORS.lungeArmsUp),
-  squatLateralShift: fromFront(ANIMATORS.squatLateralShift),
-  crossKick: fromFront(ANIMATORS.crossKick),
-  twistKneePull: fromFront(ANIMATORS.twistKneePull),
+  lungeArmsUp: keyLoop([standSide(), lungeWithArms(true), standSide(), lungeWithArms(false)], 3200),
+  squatLateralShift: lateralSquat,
+  crossKick: keyLoop([standSide(), crossKickSide(true, false), crossKickSide(true, true), crossKickSide(true, false),
+    standSide(), crossKickSide(false, false), crossKickSide(false, true), crossKickSide(false, false)], 2800, .12),
+  twistKneePull: elbowKneeOpposite,
   lateralHopTwist: fromFront(ANIMATORS.lateralHopTwist),
   jumpingJack: fromFront(jumpingJack),
   squat: keyLoop([standSide(), squatBottom], 2000, 0.2),
-  lunge: keyLoop([lungeBase(0), lungeDown], 2400, 0.2),
-  pushup: keyLoop([pushup(22, 60), pushup(7, 60)], 2000, 0.2),
-  plank: (t) => plank(Math.sin(t / 700) * 0.6),
+  lunge: forwardLunge,
+  pushup: keyLoop([pressPose(24, FLOOR_HAND, -92), pressPose(9, FLOOR_HAND, -92)], 2000, 0.2),
+  plank: () => forearmHold(),
   crunch: keyLoop([crunch(4), crunch(38)], 2000, 0.2),
   gluteBridge: keyLoop([bridge(0), bridge(1)], 2400, 0.25),
   calfRaise: keyLoop([calf(0), calf(9)], 1500, 0.2),
   burpee: keyLoop(burpeeFrames, 4200, 0.12),
-  sumoSquat: fromFront(sumoSquat),
-  lateralLunge: fromFront(lateralLunge),
+  sumoSquat: wideSquat,
+  lateralLunge: sideLunge,
   skater: fromFront(skater),
   lateralRaise: fromFront(lateralRaise),
   jumpSquat: keyLoop([standSide(), squatBottom, jumpFrame], 1800, 0.12),
@@ -664,9 +895,9 @@ export const GUIDE_ANIMATIONS: Record<string, SkeletonAnimator> = {
   legRaise: keyLoop([legRaise(3), legRaise(72)], 2400, 0.2),
   superman: keyLoop([superman(0), superman(1)], 2400, 0.3),
   dip: keyLoop([dip(0), dip(1)], 2000, 0.2),
-  inclinePushup: keyLoop([inclinePushup(38), inclinePushup(28)], 2000, 0.2),
-  wallSit: (t) => wallSit(Math.sin(t / 900) * 1.2),
-  sidePlank: (t) => sidePlank(Math.sin(t / 700) * 0.6),
+  inclinePushup: keyLoop([pressPose(45, INCLINE_HAND, -65), pressPose(35, INCLINE_HAND, -65)], 2000, 0.2),
+  wallSit: sitAgainstWall,
+  sidePlank: () => forearmHold(true),
 };
 
 /** Pose "parada" representativa (card de descanso / miniaturas estáticas). */

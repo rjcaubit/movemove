@@ -1,11 +1,13 @@
 # CODEMAP — Movemove
 
-> Atualizado: 2026-10-10 (MoveMove 2.0 — app de exercício em `src/app/`, jogos viram aba; antes: Issue #16 — CanoeGame adicionado; Issue #15 — NinjaFruit; Issue #14 WIP — assets Kenney, novas cenas e sistemas)
+> Atualizado: 2026-12-02 (MoveMove Coach — módulo coach completo com avatar anatômico, plano adaptativo, biblioteca de 157 exercícios e câmera ao vivo; landing pública)
 > Fonte da verdade sobre estrutura, módulos e padrões do projeto.
 
 ## Status do projeto
 
-**MoveMove 2.0:** o produto virou **app de exercício com módulo de jogos**. A UI principal é TS/DOM puro em `src/app/` (sem Phaser), com abas **Treino · Desafios · Jogos · Histórico**, rotas por hash (`#/`, `#/montar`, `#/sessao`, `#/resumo`, `#/desafios`, `#/desafios/novo`, `#/desafio/<payload>`, `#/desafio-resultado`, `#/jogos`, `#/historico`). O Phaser só carrega (import dinâmico de `src/game/launch.ts`) quando a aba Jogos abre um jogo. Câmera + MediaPipe têm dono único: `src/pose/runtime.ts` (`getPoseRuntime()`), compartilhado entre app e jogos. Dados locais versionados em `localStorage` (`mm2.history`, `mm2.challenges`, `mm2.prefs`, `mm2.lastWorkout`); dados antigos (`movemove.*`, IndexedDB) ficam intactos. Design de referência: `Movemove Fit.dc.html` (claude.ai/design).
+**MoveMove Coach (atual):** o produto é agora um **app de treino em casa guiado pela câmera**, acessível em `https://move.mundocapi.com`. A landing pública (`index.html`) leva para o app Coach (`app/index.html` → `src/app/main.ts`). A UI principal é TS/DOM em `src/app/`, roteada por hash sob `#/coach/…` (Hoje, Meu plano, Rotinas, Exercícios, Evolução). O módulo Coach (`src/app/coach/`) gerencia plano de 30 dias, currículo progressivo, avatar anatômico 3D, câmera ao vivo com feedback de reps, avaliação inicial e adaptação automática de carga. Câmera + MediaPipe têm dono único: `src/pose/runtime.ts` (`getPoseRuntime()`). Dados em `localStorage` (`mm2.coach`, `mm2.prefs`). Service Worker (`public/sw.js`) para offline. O módulo de jogos Phaser ainda existe em `src/game/` mas não é a rota principal.
+
+**MoveMove 2.0 (legado ativo):** UI original em `src/app/` com abas Treino · Desafios · Jogos · Histórico, rotas `#/`, `#/montar`, `#/sessao`, `#/resumo`, `#/desafios`, `#/jogos`, `#/historico`. Phaser carrega via import dinâmico (`src/game/launch.ts`) apenas quando a aba Jogos abre um jogo.
 
 Histórico anterior:
 
@@ -43,13 +45,29 @@ movemove/
 │  └─ sdd/ISSUE_{n}/             # specs SDD
 ├─ src/
 │  ├─ main.ts                    # bootstrap do app (startMoveMove)
-│  ├─ app/                       # MoveMove 2.0 — UI do app (sem Phaser)
-│  │  ├─ main.ts                 # shell, abas, rotas; ?games=1 abre jogos direto
-│  │  ├─ app.css                 # tokens do design (Sora, #eef0f2, #14181d, #1f9db6…)
+│  ├─ app/                       # App principal (TS/DOM, sem Phaser)
+│  │  ├─ main.ts                 # shell Coach + roteador; ?games=1 abre jogos
+│  │  ├─ app.css                 # tokens de design (Sora, paleta verde-escuro Coach)
 │  │  ├─ router.ts / state.ts    # rotas por hash; estado em memória entre telas
 │  │  ├─ games.ts                # camada #game-layer que sobe/derruba o Phaser
+│  │  ├─ coach/                  # MoveMove Coach — módulo de treino guiado
+│  │  │  ├─ model.ts             # tipos (Plan, Routine, Day, Result), GOALS, LEVELS, validadores
+│  │  │  ├─ catalog.ts           # 157+ exercícios Coach (superset do legado); COACH_ANIMATIONS
+│  │  │  ├─ library-exercises.ts # exercícios avançados/intermediários (nível, categorias)
+│  │  │  ├─ store.ts             # CoachStore — CRUD de plano, rotinas e resultados em localStorage
+│  │  │  ├─ adaptive.ts          # proposeAdaptation() — algoritmo de ajuste de carga
+│  │  │  ├─ school.ts            # FAMILIES (relações entre exercícios), breathing(), breathing
+│  │  │  ├─ assessment.ts        # avaliação inicial (questionário + testes físicos opcionais)
+│  │  │  ├─ avatar.ts            # AnatomicalAvatar — rig 3D WebGL (ombros, core, pernas, etc.)
+│  │  │  ├─ anatomical-avatar.ts # renderizador do avatar anatômico (canvas WebGL)
+│  │  │  ├─ avatar-assets.ts     # assets visuais do avatar (geometrias, cores por grupo muscular)
+│  │  │  ├─ live-camera.ts       # LiveCamera — contador de reps por câmera em tempo real
+│  │  │  ├─ chrome.ts            # coachHeading, coachIcon, layout shell Coach
+│  │  │  ├─ screens.ts           # telas Coach: Hoje, Meu Plano, Rotinas, Exercícios, Evolução
+│  │  │  ├─ offline-settings.ts  # configurações offline (modelo, qualidade, permissões)
+│  │  │  └─ coach.css            # estilos Coach (--coach-bg, --coach-accent, grid sidebar)
 │  │  ├─ services/               # lógica agnóstica de plataforma (porta p/ React Native)
-│  │  │  ├─ catalog.ts           # 18 exercícios (9 originais + agachamento + 8 novos)
+│  │  │  ├─ catalog.ts           # 18 exercícios legado (base do Coach)
 │  │  │  ├─ generateWorkout.ts   # generateWorkout(options, seed) — regra local, trocável por IA
 │  │  │  ├─ sessionRunner.ts     # máquina de estados treino/desafio (tempo via tick(now))
 │  │  │  ├─ challenges.ts        # payload base64url, modos, marcas, wa.me
@@ -57,7 +75,12 @@ movemove/
 │  │  ├─ screens/                # home, builder, session (preparação+treino+descanso),
 │  │  │                          # summary, challenges, challengeCreate/Receive/Result, history, games
 │  │  └─ ui/                     # dom.ts (h/s/ícones/anel), figure.ts (boneco SVG), cameraView.ts
-│  ├─ shared/figurePoses.ts      # poses do boneco (frontal legado + perfil por keyframes), sem renderer
+│  ├─ shared/
+│  │  ├─ figurePoses.ts          # poses do boneco (frontal legado + keyframes + GUIDE_ANIMATIONS)
+│  │  ├─ guideRig.ts             # rig de guias (skeleton helper compartilhado)
+│  │  ├─ standingGuides.ts       # animações de exercícios em pé (standingGuideAnimations)
+│  │  ├─ equipmentGuides.ts      # animações com equipamento (equipmentGuideAnimations)
+│  │  └─ floorGuides.ts          # animações no chão (floorGuideAnimations)
 │  ├─ tuning.ts                  # constantes ajustáveis (velocidade, FX, age groups)
 │  ├─ styles.css
 │  ├─ pose/                      # camada de pose (invariante entre cenas)
@@ -90,9 +113,18 @@ movemove/
 │     ├─ i18n/
 │     │  └─ narratorLines.ts     # frases do narrador por evento
 │     └─ ui/                     # overlays Phaser (HUD, EnergyBar, CameraBackdrop, FX)
+├─ scripts/
+│  ├─ deploy.sh                  # build → rsync → docker compose up no server01
+│  ├─ pose-assets.mjs            # copia WASM do @mediapipe/tasks-vision para public/wasm/
+│  └─ coach-offline.mjs          # gera manifesto offline (sw.js precache list)
 ├─ public/
-│  ├─ manifest.webmanifest       # PWA básico (display: browser — sem standalone)
+│  ├─ manifest.webmanifest       # PWA (display: browser — sem standalone por causa de iOS+câmera)
+│  ├─ sw.js                      # Service Worker (gerado por coach-offline.mjs, precache 18 recursos)
+│  ├─ _headers                   # Cloudflare/nginx cache e CORS headers
 │  ├─ icons/                     # 192/512
+│  ├─ coach/                     # assets estáticos do Coach (imagens landing)
+│  │  ├─ coach-hero.webp
+│  │  └─ landing-training.webp
 │  ├─ models/pose_landmarker_lite.task    # gitignored, baixado em `npm run setup`
 │  ├─ wasm/vision_wasm_internal.{wasm,js} # copiados de @mediapipe/tasks-vision
 │  ├─ data/missions.json         # 7 templates de missões diárias
@@ -205,3 +237,11 @@ Todas registradas no `orchestrator.ts` (`new Phaser.Game({ scene: [...] })`).
 
 - **Fase 3 (#5)** — troca pose driver para MoveNet MultiPose (2P estável), mundos/temas plugáveis, múltiplos personagens, modo dois jogadores em todos os jogos.
 - **Backend** — quando entrar, descomentar serviço no `docker-compose.yml` e proxy `/api/` no `nginx.conf` (porta 3301 conforme convenção da workspace).
+
+## MoveMove Coach
+
+- `src/app/coach/model.ts` mantém calendário, geração determinística e regras de validação.
+- `src/app/coach/store.ts` normaliza backups e reconcilia as réplicas locais. O adaptador de preferências e o histórico do MoveMove permanecem em `src/app/services/`.
+- `src/app/coach/catalog.ts` e `school.ts` expõem exercícios, famílias e links de estudo.
+- `src/app/coach/avatar.ts` seleciona a demonstração. O carregador GLB reside em `anatomical-avatar.ts` e usa o registro `avatar-assets.ts`.
+- `scripts/pose-assets.mjs` valida o modelo e copia os arquivos WASM. `scripts/coach-offline.mjs` gera o manifesto offline do build.

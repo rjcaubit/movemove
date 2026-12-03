@@ -68,7 +68,7 @@ export const CATALOG: Exercise[] = [
   {
     id: 'chute-cruzado', nome: 'Chute frontal cruzado', grupo: ['pernas', 'core'], objetivo: ['cardio'],
     equipamento: 'nenhum', tipo: 'reps', detector: 'crossKick', poseKeyframes: 'crossKick', ritmoMs: 1100, camera: 'frente',
-    instrucao: 'Chuta uma perna à frente e toca o pé com a mão oposta. Alterna.',
+    instrucao: 'Eleve uma perna à frente e estenda a mão oposta em direção ao pé. Volte à posição inicial e alterne.',
     dicas: { raso: 'Mão mais perto do pé', bom: 'Tocou, boa' },
   },
   {
@@ -87,7 +87,7 @@ export const CATALOG: Exercise[] = [
   {
     id: 'agachamento', nome: 'Agachamento', grupo: ['pernas'], objetivo: ['forca'],
     equipamento: 'nenhum', tipo: 'reps', detector: 'squat', poseKeyframes: 'squat', ritmoMs: 2000, camera: 'frente',
-    instrucao: 'Pés na largura do quadril, desce até o joelho passar de 90° e sobe com força.',
+    instrucao: 'Flexione quadris e joelhos, mantendo os pés apoiados. Desça até onde conseguir controlar e volte a ficar em pé.',
     dicas: { raso: 'Desce mais', bom: 'Boa profundidade' },
   },
   {
@@ -117,7 +117,7 @@ export const CATALOG: Exercise[] = [
   {
     id: 'flexao', nome: 'Flexão', grupo: ['bracos', 'core'], objetivo: ['forca'],
     equipamento: 'tapete', tipo: 'reps', detector: 'pushup', poseKeyframes: 'pushup', ritmoMs: 2000, camera: 'lateral',
-    instrucao: 'Mãos embaixo dos ombros, corpo reto. Desce o peito até o cotovelo fazer 90°.',
+    instrucao: 'Apoie as mãos no chão, mantenha o corpo alinhado e dobre os cotovelos para aproximar o peito do chão. Empurre para voltar.',
     dicas: { raso: 'Desce o peito', bom: 'Boa flexão' },
   },
   {
@@ -208,7 +208,7 @@ export const CATALOG: Exercise[] = [
   {
     id: 'triceps-cadeira', nome: 'Tríceps na cadeira', grupo: ['bracos'], objetivo: ['forca'],
     equipamento: 'cadeira', tipo: 'reps', detector: 'dip', poseKeyframes: 'dip', ritmoMs: 2000, camera: 'lateral',
-    instrucao: 'Mãos na borda de uma cadeira firme, pés à frente. Dobra os cotovelos até 90° e sobe.',
+    instrucao: 'Apoie as mãos na borda da cadeira firme, com os pés à frente. Dobre e estenda os cotovelos mantendo o quadril perto da borda.',
     dicas: { raso: 'Desce mais, até 90°', bom: 'Boa descida' },
   },
   {

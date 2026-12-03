@@ -6,7 +6,8 @@ import { CameraBackdrop } from '../ui/cameraBackdrop.ts';
 import { addBackButton } from '../ui/backButton.ts';
 import { getRng } from '../systems/rng.ts';
 import { Narrator } from '../systems/narrator.ts';
-import { DemoFigure, ANIMATORS, type Animator, NEUTRAL_POSE } from '../ui/demoFigure.ts';
+import { DemoFigure } from '../ui/demoFigure.ts';
+import { GUIDE_ANIMATIONS, type SkeletonAnimator } from '../../shared/figurePoses.ts';
 import { DETECTORS, type RepDetector } from '../systems/exerciseRepDetectors.ts';
 import type { PoseFrame } from '../../pose/types.ts';
 
@@ -14,7 +15,7 @@ interface Exercise {
   title: string;
   desc: string;
   cue: string;
-  animator: Animator;
+  animator: SkeletonAnimator;
   detector: () => RepDetector;
 }
 
@@ -35,15 +36,15 @@ function shuffle<T>(arr: T[], rng: () => number): T[] {
 function buildExercises(): Exercise[] {
   const m = strings.miniGames.guided;
   return [
-    { title: m.ex1Title, desc: m.ex1Desc, cue: m.ex1Cue, animator: ANIMATORS.trunkRotation, detector: DETECTORS.trunkRotation },
-    { title: m.ex2Title, desc: m.ex2Desc, cue: m.ex2Cue, animator: ANIMATORS.highKneeHandsHead, detector: DETECTORS.highKnee },
-    { title: m.ex3Title, desc: m.ex3Desc, cue: m.ex3Cue, animator: ANIMATORS.elbowToKneeSide, detector: DETECTORS.elbowToKnee },
-    { title: m.ex4Title, desc: m.ex4Desc, cue: m.ex4Cue, animator: ANIMATORS.lateralStretch, detector: DETECTORS.lateralLean },
-    { title: m.ex5Title, desc: m.ex5Desc, cue: m.ex5Cue, animator: ANIMATORS.lungeArmsUp, detector: DETECTORS.armsUp },
-    { title: m.ex6Title, desc: m.ex6Desc, cue: m.ex6Cue, animator: ANIMATORS.squatLateralShift, detector: DETECTORS.squatCycle },
-    { title: m.ex7Title, desc: m.ex7Desc, cue: m.ex7Cue, animator: ANIMATORS.crossKick, detector: DETECTORS.crossKick },
-    { title: m.ex8Title, desc: m.ex8Desc, cue: m.ex8Cue, animator: ANIMATORS.twistKneePull, detector: DETECTORS.twistKneePull },
-    { title: m.ex9Title, desc: m.ex9Desc, cue: m.ex9Cue, animator: ANIMATORS.lateralHopTwist, detector: DETECTORS.lateralHop },
+    { title: m.ex1Title, desc: m.ex1Desc, cue: m.ex1Cue, animator: GUIDE_ANIMATIONS.trunkRotation, detector: DETECTORS.trunkRotation },
+    { title: m.ex2Title, desc: m.ex2Desc, cue: m.ex2Cue, animator: GUIDE_ANIMATIONS.highKneeHandsHead, detector: DETECTORS.highKnee },
+    { title: m.ex3Title, desc: m.ex3Desc, cue: m.ex3Cue, animator: GUIDE_ANIMATIONS.elbowToKneeSide, detector: DETECTORS.elbowToKnee },
+    { title: m.ex4Title, desc: m.ex4Desc, cue: m.ex4Cue, animator: GUIDE_ANIMATIONS.lateralStretch, detector: DETECTORS.lateralLean },
+    { title: m.ex5Title, desc: m.ex5Desc, cue: m.ex5Cue, animator: GUIDE_ANIMATIONS.lungeArmsUp, detector: DETECTORS.armsUp },
+    { title: m.ex6Title, desc: m.ex6Desc, cue: m.ex6Cue, animator: GUIDE_ANIMATIONS.squatLateralShift, detector: DETECTORS.squatCycle },
+    { title: m.ex7Title, desc: m.ex7Desc, cue: m.ex7Cue, animator: GUIDE_ANIMATIONS.crossKick, detector: DETECTORS.crossKick },
+    { title: m.ex8Title, desc: m.ex8Desc, cue: m.ex8Cue, animator: GUIDE_ANIMATIONS.twistKneePull, detector: DETECTORS.twistKneePull },
+    { title: m.ex9Title, desc: m.ex9Desc, cue: m.ex9Cue, animator: GUIDE_ANIMATIONS.lateralHopTwist, detector: DETECTORS.lateralHop },
   ];
 }
 
@@ -113,7 +114,6 @@ export class GuidedSession extends Phaser.Scene {
       fontFamily: 'VT323, ui-monospace', fontSize: '13px', color: '#8a8d92', fontStyle: 'bold',
     }).setOrigin(0.5);
     this.demoFigure = new DemoFigure(this, 190, 240, 0x4cd964);
-    this.demoFigure.setPose(NEUTRAL_POSE);
     this.demoStartedAt = performance.now();
 
     this.add.text(680, 110, strings.miniGames.guided.youLabel, {
@@ -167,7 +167,7 @@ export class GuidedSession extends Phaser.Scene {
 
     if (this.demoFigure && this.idx < this.exercises.length) {
       const animT = now - this.demoStartedAt;
-      this.demoFigure.setPose(this.exercises[this.idx].animator(animT));
+      this.demoFigure.setSkeleton(this.exercises[this.idx].animator(animT));
     }
 
     if (this.phase === 'rest' && this.lastSpokenPhase !== 'rest') {

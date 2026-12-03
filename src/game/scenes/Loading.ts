@@ -34,6 +34,14 @@ export class Loading extends Phaser.Scene {
   private async bootDetector(): Promise<void> {
     const refs = getRefs(this);
     try {
+      // Idempotente: se já carregou modelo + abriu câmera + iniciou, vai direto.
+      if (!refs.detectorReady) {
+        await refs.ensureDetector((msg) => {
+          this.statusText.setText(msg);
+          if (msg === strings.loading.statusReady) this.statusText.setText(strings.loading.statusOpeningCamera);
+        });
+      }
+
       // Pré-carregar sprites de personagens (Kenney CC0)
       const SPRITES: [string, string][] = [
         ['player_walk',       '/assets/sprites/player_walk.png'],
@@ -100,13 +108,6 @@ export class Loading extends Phaser.Scene {
         });
       }
 
-      // Idempotente: se já carregou modelo + abriu câmera + iniciou, vai direto.
-      if (!refs.detectorReady) {
-        await refs.ensureDetector((msg) => {
-          this.statusText.setText(msg);
-          if (msg === strings.loading.statusReady) this.statusText.setText(strings.loading.statusOpeningCamera);
-        });
-      }
       this.statusText.setText(strings.loading.statusReady);
       // Destino:
       // - Se foi passado data.next → vai pra lá

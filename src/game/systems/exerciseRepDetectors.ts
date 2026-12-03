@@ -250,7 +250,13 @@ export class SquatCycleRep extends AmplitudeBase implements RepDetector {
   private baseHipY: number | null = null;
   private thigh = 0.2;
   private isDown = false;
-  constructor(private readonly targetFrac = 0.85, private readonly downFrac = 0.22) { super(); }
+  private readonly targetFrac: number;
+  private readonly downFrac: number;
+  constructor(targetFrac = 0.85, downFrac = 0.22) {
+    super();
+    this.targetFrac = targetFrac;
+    this.downFrac = downFrac;
+  }
   reset(): void { this.baseHipY = null; this.isDown = false; this.thigh = 0.2; this.resetAmp(); }
   process(frame: PoseFrame): boolean {
     const lh = frame.keypoints[KP.LEFT_HIP];
@@ -452,7 +458,8 @@ export class PlankHold implements HoldDetector {
   readonly focusJoints = [KP.LEFT_HIP, KP.RIGHT_HIP];
   liveAmplitude = 0;
   /** `flatness`: quanto mais alto, mais deitado precisa estar (prancha lateral é mais inclinada). */
-  constructor(private readonly flatness = 1.6) {}
+  private readonly flatness: number;
+  constructor(flatness = 1.6) { this.flatness = flatness; }
   reset(): void { this.liveAmplitude = 0; }
   process(frame: PoseFrame): boolean {
     const s = bestSide(frame, [[KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER], [KP.LEFT_HIP, KP.RIGHT_HIP], [KP.LEFT_ANKLE, KP.RIGHT_ANKLE]]);
@@ -477,7 +484,13 @@ export class PlankHold implements HoldDetector {
 export class HipShiftRep extends AlternatingDetector {
   readonly focusJoints = [KP.LEFT_HIP, KP.RIGHT_HIP, KP.LEFT_KNEE, KP.RIGHT_KNEE];
   private centerX: number | null = null;
-  constructor(private readonly target = 0.9, private readonly threshold = 0.4) { super(); }
+  private readonly target: number;
+  private readonly threshold: number;
+  constructor(target = 0.9, threshold = 0.4) {
+    super();
+    this.target = target;
+    this.threshold = threshold;
+  }
   reset(): void { super.reset(); this.centerX = null; }
   process(frame: PoseFrame): boolean {
     const k = frame.keypoints;

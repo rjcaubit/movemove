@@ -1,43 +1,23 @@
 import './app.css';
-import { h, icon, clear } from './ui/dom.ts';
-import { route, resolve, currentPath, navigate, type Cleanup, type Tab } from './router.ts';
-import { homeScreen } from './screens/home.ts';
-import { builderScreen } from './screens/builder.ts';
-import { sessionScreen } from './screens/session.ts';
-import { summaryScreen } from './screens/summary.ts';
-import { challengesScreen } from './screens/challenges.ts';
-import { challengeCreateScreen } from './screens/challengeCreate.ts';
-import { challengeReceiveScreen } from './screens/challengeReceive.ts';
-import { challengeResultScreen } from './screens/challengeResult.ts';
-import { historyScreen } from './screens/history.ts';
-import { gamesScreen } from './screens/games.ts';
-import { closeGames, openGames } from './games.ts';
+import './coach/coach.css';
+import { coachShell } from './coach/chrome.ts';
+import { h } from './ui/dom.ts';
+import { route, resolve, currentPath, type Cleanup } from './router.ts';
+import { coachHome, profileScreen, planScreen, dayScreen, libraryScreen, exerciseScreen, routineScreen, editorScreen, manualScreen, progressScreen, dataScreen } from './coach/screens.ts';
 
-route('/', homeScreen, 'treino');
-route('/montar', builderScreen);
-route('/sessao', sessionScreen);
-route('/resumo', summaryScreen);
-route('/desafios', challengesScreen, 'desafios');
-route('/desafios/novo', challengeCreateScreen);
-route('/desafio/:payload', challengeReceiveScreen);
-route('/desafio-resultado', challengeResultScreen);
-route('/jogos', gamesScreen, 'jogos');
-route('/historico', historyScreen, 'historico');
-
-const TABS: Array<{ id: Exclude<Tab, null>; label: string; path: string; icon: () => SVGSVGElement }> = [
-  { id: 'treino', label: 'Treino', path: '/', icon: icon.tabTreino },
-  { id: 'desafios', label: 'Desafios', path: '/desafios', icon: icon.tabDesafios },
-  { id: 'jogos', label: 'Jogos', path: '/jogos', icon: icon.tabJogos },
-  { id: 'historico', label: 'Histórico', path: '/historico', icon: icon.tabHistorico },
-];
-
-function tabbar(active: Tab): HTMLElement {
-  return h('nav', { class: 'tabbar', 'aria-label': 'Navegação principal' },
-    ...TABS.map((t) => h('button', {
-      class: `tab${t.id === active ? ' is-on' : ''}`, 'aria-current': t.id === active ? 'page' : undefined,
-      on: { click: () => navigate(t.path) },
-    }, t.icon(), t.label)));
-}
+const home = '/coach';
+route(home, coachHome);
+route('/coach/perfil', profileScreen);
+route('/coach/plano', planScreen);
+route('/coach/dia/:id', dayScreen);
+route('/coach/exercicios', libraryScreen);
+route('/coach/exercicio/:id', exerciseScreen);
+route('/coach/rotinas', routineScreen);
+route('/coach/rotina/:id', editorScreen);
+route('/coach/treino/:id', manualScreen);
+route('/coach/livre', manualScreen);
+route('/coach/evolucao', progressScreen);
+route('/coach/dados', dataScreen);
 
 export function startMoveMove(): void {
   const root = document.getElementById('mm-root');
@@ -45,28 +25,23 @@ export function startMoveMove(): void {
   let cleanup: Cleanup | void;
 
   const render = (): void => {
-    if (cleanup) { try { cleanup(); } catch (err) { console.error(err); } cleanup = undefined; }
-    clear(root);
-    const path = currentPath();
-    const match = resolve(path) ?? resolve('/')!;
-    const main = h('main', { class: 'shell-main' });
-    if (match.tab) {
-      root.append(h('div', { class: 'shell' }, main, tabbar(match.tab)));
-    } else {
-      main.style.height = '100%';
-      root.append(main);
+    if (cleanup) {
+      try { cleanup(); } catch (err) { console.error(err); }
     }
+
+    let path = currentPath();
+    let match = resolve(path);
+    if (!match) {
+      path = home;
+      history.replaceState(null, '', '#' + home);
+      match = { screen: coachHome, params: {} };
+    }
+    const main = h('main', { class: 'shell-main' });
+    root.replaceChildren(coachShell(path, main));
     cleanup = match.screen(main, match.params);
     main.scrollTop = 0;
   };
 
   window.addEventListener('hashchange', render);
   render();
-
-  // Atalhos de desenvolvimento: ?games=1 abre direto o módulo de jogos (fluxo antigo).
-  const params = new URLSearchParams(location.search);
-  if (params.get('games') === '1' || params.get('dance') === 'check' || params.get('rec') === '1' || params.get('jump') === '1' || params.get('demo') === '1') {
-    void openGames();
-  }
-  (window as unknown as { __mm2: unknown }).__mm2 = { navigate, openGames, closeGames };
 }
