@@ -54,6 +54,13 @@ de yoga, movimentos de um braço só vistos de frente) seguem manuais.
 Câmera **lateral** usa o checador de enquadramento de chão (`detectFloorFramingIssue`): exige ombro,
 quadril e tornozelo de um lado visíveis; serve tanto deitado quanto em pé de perfil.
 
+## O laboratório (`#/coach/lab`, issue #22)
+
+Carrossel com um cartão por movimento com câmera; a figura 2D do movimento esperado fica sobreposta à
+imagem. "Acerto agora" é o `liveAmplitude` do detector (0–1); o acerto acumulado é repetições completas
+(amplitude ≥ 0,75) sobre contadas ou, nos isométricos, tempo em posição sobre tempo avaliado. Os dois
+entram no `movemove-detectores.json` (`score`).
+
 ## Limites conhecidos (para o laboratório)
 
 - `calfRaise` e `scapularPull` medem deslocamentos pequenos (2 % da altura, 12 % do torso); exigem câmera

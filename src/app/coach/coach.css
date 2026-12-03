@@ -429,8 +429,32 @@
 
 /* ---------- Laboratório de detectores ---------- */
 .coach-lab-page.page { max-width: 1100px; }
-.coach-lab-pick { display: grid; gap: 8px; }
-.coach-lab-pick .coach-input { max-width: 520px; }
+.coach-lab-carousel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.coach-lab-arrow { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--mv-line); background: var(--mv-surface); color: var(--mv-ink); font: 700 1.6rem/1 var(--mv-display); cursor: pointer; }
+.coach-lab-arrow:hover { background: var(--mv-raised); }
+.coach-lab-track { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px; scrollbar-width: thin; border-radius: 14px; }
+.coach-lab-track:focus-visible { outline: 2px solid var(--mv-ember); outline-offset: 2px; }
+.coach-lab-card { flex: 0 0 auto; width: 172px; min-height: 44px; display: grid; gap: 4px; padding: 10px 12px; text-align: left; border-radius: 14px; border: 1px solid var(--mv-line); background: var(--mv-surface); color: var(--mv-ink); scroll-snap-align: center; cursor: pointer; font: inherit; }
+.coach-lab-card strong { font-size: .95rem; line-height: 1.2; }
+.coach-lab-card-meta { display: flex; gap: 8px; font-size: .75rem; color: var(--mv-ink-2); }
+.coach-lab-card-verdict { font-size: .75rem; font-weight: 600; }
+.coach-lab-card-verdict:empty { display: none; }
+.coach-lab-card-verdict.is-ok { color: var(--mv-ok); }
+.coach-lab-card-verdict.is-fail { color: var(--mv-danger); }
+.coach-lab-card.is-current { border-color: var(--mv-ember); background: var(--mv-ember-soft); }
+.coach-lab-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.coach-lab-position { font-size: .9rem; font-weight: 600; color: var(--mv-ink-2); }
+.coach-lab-pip { position: absolute; right: 14px; top: 14px; z-index: 1; width: 150px; height: 150px; padding: 6px; display: grid; border-radius: 14px; overflow: hidden; background: #151311cc; border: 1px solid #f4eee72e; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.coach-lab-pip .coach-guide-compact { background: transparent; width: 100%; height: 100%; }
+.coach-lab-pip svg { width: 100%; height: 100%; }
+.coach-lab-pip > span { position: absolute; left: 10px; top: 6px; font-size: .7rem; font-weight: 600; color: #f4eee7b3; }
+.coach-lab-live { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--mv-r-m); background: var(--mv-surface); border: 1px solid var(--mv-line); }
+.coach-lab-live-text { display: flex; align-items: baseline; gap: 8px; }
+.coach-lab-live-text strong { font: 700 2rem/1 var(--mv-display); color: var(--mv-ember); min-width: 3.2ch; }
+.coach-lab-live-text span { color: var(--mv-ink-2); }
+.coach-lab-meter { height: 10px; border-radius: 999px; background: var(--mv-raised); overflow: hidden; }
+.coach-lab-meter-fill { height: 100%; width: 0; border-radius: 999px; background: var(--mv-ember); transition: width .12s linear; }
+.coach-lab-meter-fill.is-ok { background: var(--mv-ok); }
 .coach-lab-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr); gap: 14px; align-items: start; }
 .coach-lab-stage { position: relative; min-height: 420px; border-radius: var(--mv-r-m); overflow: hidden; background: #0f0d0c; border: 1px solid var(--mv-line); display: grid; }
 .coach-lab-stage .coach-live { position: relative; height: 100%; min-height: 420px; }
@@ -441,7 +465,7 @@
 .coach-lab-big { display: grid; gap: 2px; padding: 18px 20px; border-radius: var(--mv-r-m); background: var(--mv-surface); border: 1px solid var(--mv-line); }
 .coach-lab-big strong { font: 700 4.5rem/1 var(--mv-display); color: var(--mv-ember); }
 .coach-lab-big span { color: var(--mv-ink-2); }
-.coach-lab-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.coach-lab-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .coach-lab-stats > div { display: grid; gap: 2px; padding: 12px; border-radius: 12px; background: var(--mv-raised); }
 .coach-lab-stats strong { font: 600 1.5rem/1 var(--mv-display); }
 .coach-lab-stats span { font-size: .8rem; color: var(--mv-ink-2); }
@@ -458,6 +482,7 @@
 @media (max-width: 800px) {
     .coach-lab-grid { grid-template-columns: minmax(0, 1fr); }
     .coach-lab-stage, .coach-lab-stage .coach-live { min-height: min(62vh, 520px); }
+    .coach-lab-pip { width: 110px; height: 110px; right: 10px; top: 10px; }
 }
 
 /* ---------- Responsivo ---------- */

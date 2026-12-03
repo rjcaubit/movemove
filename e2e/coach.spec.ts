@@ -244,8 +244,16 @@ test('Coach: laboratório de detectores lista movimentos e registra veredito', a
   await page.goto('/app/#/coach/lab');
   await expect(page.getByRole('heading', { name: 'Testar detectores' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Navegação do Coach' })).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Movimento para testar' }).selectOption('agachamento');
+  const carousel = page.getByRole('listbox', { name: 'Movimento para testar' });
+  await carousel.getByRole('option', { name: /^Agachamento por repetições/ }).click();
+  await expect(carousel.getByRole('option', { selected: true })).toHaveText(/^Agachamento/);
   await expect(page.getByText(/^detector \w+$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ de \d+$/)).toBeVisible();
+  await expect(page.getByLabel('Movimento esperado')).toBeVisible();
+  await expect(page.getByRole('meter', { name: 'Acerto agora' })).toBeVisible();
+  await page.getByRole('button', { name: 'Próximo movimento' }).click();
+  await expect(carousel.getByRole('option', { selected: true })).not.toHaveText(/^Agachamento por/);
+  await page.getByRole('button', { name: 'Movimento anterior' }).click();
   await page.getByRole('button', { name: 'Falhou' }).click();
   await expect(page.getByRole('status').filter({ hasText: /^Agachamento: falhou/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Exportar JSON' })).toBeEnabled();
