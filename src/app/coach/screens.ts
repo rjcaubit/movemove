@@ -528,6 +528,9 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     } catch { /* Ignore unreadable checkpoints. */ }
     let tickAt = 0;
     let timer: number | undefined;
+    /** Bloco por repetições (issue #32): o relógio conta para cima e a meta é a repetição; `seconds` é só o tempo de referência. Isométricos e descanso contam para baixo. */
+    const countUp = () => !rest && getExercise(r!.sets[index].exerciseId)?.tipo === 'reps';
+    const clockText = () => fmtClock((countUp() ? Math.max(0, r!.sets[index].seconds - remaining) : remaining) * 1000);
     let cleanup: () => void = () => { };
     let count = h('div');
     let actual = h('input');
@@ -600,8 +603,8 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         tickAt += step * 1000;
         if (!rest)
             seconds += step;
-        count.textContent = fmtClock(remaining * 1000);persist();
-        if (remaining <= 0){stop();doneBeep();speak(rest?'Próximo.':'Tempo concluído.');timerEnded();}
+        count.textContent = clockText();persist();
+        if (remaining <= 0){stop();doneBeep();speak(rest?'Próximo.':countUp()?'Passou do tempo de referência. Feche quando terminar.':'Tempo concluído.');timerEnded();}
     } }, 150); }
     /** No modo automático o descanso avança sozinho e o bloco fecha quando há o que registrar; reps em branco esperam a pessoa. */
     function timerEnded() {
@@ -869,7 +872,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         const confirmLabel = rest ? (seriesPause ? 'Próxima série' : 'Próximo bloco') : lastSeries ? 'Confirmar bloco feito' : 'Série feita';
         const progressText = 'Bloco ' + (index + 1) + ' de ' + r!.sets.length;
         const progress = h('progress', { max: r!.sets.length, value: Math.min(r!.sets.length, index + (rest ? 1 : 0)), 'aria-label': 'Progresso da sessão' });
-        count = h('div', { class: 'coach-timer', 'aria-live': 'off' }, fmtClock(remaining * 1000));
+        count = h('div', { class: 'coach-timer', 'aria-live': 'off' }, clockText());
         actual = number(pendingReps, 0, 1000, () => actual.setCustomValidity(''));
         actual.addEventListener('input', () => {
             const value = actual.valueAsNumber;
@@ -918,7 +921,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 rest ? null : h('p', { class: 'coach-stage-instruction' }, exercise.instrucao + (set.reps && totalSeries > 1 ? ' ' + EFFORT_CUE : '')),
                 camera && cameraEnabled && !camera.available ? camera.host : null,
                 h('div', { class: 'coach-stage-readout' },
-                    h('div', { class: 'coach-stage-count' }, count, h('small', null, rest ? 'descanso' : 'tempo do bloco')),
+                    h('div', { class: 'coach-stage-count' }, count, h('small', null, rest ? 'descanso' : countUp() ? 'tempo da série' : 'tempo do bloco')),
                     repsField(exercise)),
                 actions, exit);
             stageHost = h('section', { class: 'coach-stage' }, media,
@@ -930,7 +933,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                     h('div', { class: 'coach-workout-hero-tools' }, voiceControl, autoToggle(), layoutToggle())),
                 h('h2', null, rest ? (seriesPause ? 'Pausa' : 'Descanso') : exercise.nome), progress);
             const timerCard = h('section', { class: 'card coach-workout-timing' },
-                h('div', { class: 'coach-workout-card-title' }, coachIcon('clock'), h('h3', null, rest ? 'Tempo de descanso' : 'Tempo do bloco')),
+                h('div', { class: 'coach-workout-card-title' }, coachIcon('clock'), h('h3', null, rest ? 'Tempo de descanso' : countUp() ? 'Tempo da série' : 'Tempo do bloco')),
                 count, repsField(exercise));
             stageHost = timerCard;
             let movement: HTMLElement;

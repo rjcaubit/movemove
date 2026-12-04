@@ -66,10 +66,12 @@ test('prescription follows the research ranges: patterns, rest, weekly ramp and 
   assert.ok(legsAt(first)&&legsAt(last));
   assert.equal(legsAt(first).reps,PRESCRIPTION.beginner.reps.pernas[0]);
   assert.equal(legsAt(last).reps,PRESCRIPTION.beginner.reps.pernas[1]);
-  // Segundos saem das reps e do ritmo: 8 × 2 s × 1,15 → 20 s; isométrico usa a faixa de sustentação.
-  assert.deepEqual(prescribeSet(getExercise('agachamento'),'beginner',0,2),{exerciseId:'agachamento',seconds:20,reps:8,series:2});
+  // Teto de segundos (issue #32): 8 × 2 s × 1,6 + 5 s → 35 s; isométrico usa a faixa de sustentação.
+  assert.deepEqual(prescribeSet(getExercise('agachamento'),'beginner',0,2),{exerciseId:'agachamento',seconds:35,reps:8,series:2});
   assert.deepEqual(prescribeSet(getExercise('prancha'),'intermediate',3,3),{exerciseId:'prancha',seconds:45,series:3});
-  assert.deepEqual(prescribeSet(getExercise('flexao'),'advanced',0,4),{exerciseId:'flexao',seconds:20,reps:8,series:4});
+  assert.deepEqual(prescribeSet(getExercise('flexao'),'advanced',0,4),{exerciseId:'flexao',seconds:30,reps:8,series:4}); // avançado: fator 1,3
+  // Descanso por nível (issue #32): 45 / 60 / 60 / 90 s.
+  assert.deepEqual(['beginner','basic','intermediate','advanced'].map(l=>PRESCRIPTION[l].rest),[45,60,60,90]);
   // Treinos A e B alternam a escolha dentro do padrão, sem repetir exercício na sessão.
   const second=sessions[1].routine;
   assert.notDeepEqual(mainOf(first).map(s=>s.exerciseId),mainOf(second).map(s=>s.exerciseId));

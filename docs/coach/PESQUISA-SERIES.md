@@ -72,12 +72,39 @@
 
 Volume semanal resultante: iniciante 6–9 séries por padrão de movimento por semana; intermediário 9–12+.
 
-## Implementação (issue #21, `src/app/coach/model.ts`)
+## Revisão de 04/12/2026 (issue #32): tempo dos blocos e descanso
+
+Relato do Rafael depois de treinar: os blocos por repetição acabam rápido demais e as pausas parecem longas;
+alguns exercícios deveriam ser por repetição, não por tempo. Conferido contra as fontes:
+
+- **Reps × tempo.** Os guias de circuito separam os dois formatos: trabalho por tempo (30–60 s) para movimentos
+  contínuos e condicionamento; meta de repetições para exercícios com contagem clara, como agachamento e flexão
+  ([Gymondo](https://blog.gymondo.com/en/post/training-by-time-or-repetitions-whats-best-for-you),
+  [Peloton](https://www.onepeloton.com/blog/circuit-training-for-beginners)). Todos os programas de calistenia da
+  tabela acima prescrevem **repetições** nos padrões de força e **segundos** só nos isométricos. O gerador já
+  prescrevia reps, mas o treino rodava um cronômetro regressivo de `reps × ritmo × 1,15`, com o ritmo do catálogo
+  (o de jogo, ~2 s por agachamento). Oito agachamentos viravam 20 s, e um iniciante controlado leva 3 s ou mais por
+  repetição: o tempo acabava antes da meta. Procede.
+- **Descanso.** ACSM 2009: < 60 s para resistência muscular, 1–2 min para hipertrofia; NASM: 0–90 s em
+  estabilização e resistência ([NASM](https://blog.nasm.org/uncategorized/determining-best-rest-periods-resistance-exercise-training-goals));
+  revisões de descanso: em destreinados ≤ 60 s e > 60 s dão resultado parecido, platô acima de 90 s (Grgic 2017,
+  Singer 2024; [de Salles 2009](https://pubmed.ncbi.nlm.nih.gov/19691365/)); circuitos com grupos musculares
+  diferentes aceitam 30 s ([Willardson 2006](https://pubmed.ncbi.nlm.nih.gov/17194236/)). Para blocos de 30–45 s
+  de trabalho, 75 s de pausa no iniciante/básico dava proporção maior que 2:1. Procede em parte: baixar para
+  45/60/60 s e manter 90 s no avançado (força); NSCA defende 2–5 min só para força máxima com carga
+  ([NSCA](https://www.nsca.com/education/articles/ptq/manipulate-rest-intervals-to-maximize-strength-training/)).
+
+Decisão: bloco por repetições **conta para cima** e termina pela meta (câmera) ou pela confirmação; `seconds`
+vira teto de referência (`reps × ritmo × 1,6 + 5 s`), usado no orçamento e no aviso "passou do tempo". Isométricos,
+aquecimento e volta à calma seguem por tempo. Descanso 45 / 60 / 60 / 90 s. Planos já gerados mantêm os valores
+antigos até serem regenerados.
+
+## Implementação (issues #21 e #32, `src/app/coach/model.ts`)
 
 | Variável | Começando do zero | Iniciante | Intermediário | Avançado |
 |---|---|---|---|---|
 | Séries | 2; 3 a partir da 3ª semana | 3 | 3 | 4 |
-| Descanso (séries e exercícios) | 60 s | 75 s | 75 s | 90 s |
+| Descanso (séries e exercícios) | 45 s | 60 s | 60 s | 90 s |
 | Reps empurrar / puxar | 6–10 / 5–8 | 6–10 / 5–8 | 8–12 / 6–10 | 8–12 / 6–10 |
 | Reps pernas / quadril / core | 8–12 / 10–15 / 8–12 | 10–15 / 12–15 / 10–15 | 12–20 / 15–20 / 12–20 | 12–20 / 15–20 / 15–20 |
 | Reps condicionamento | 10–15 | 12–20 | 15–20 | 15–25 |

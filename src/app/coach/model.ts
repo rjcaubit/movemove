@@ -95,9 +95,9 @@ export interface Prescription {
     hold: [number, number];
 }
 export const PRESCRIPTION: Record<CoachLevel, Prescription> = {
-    beginner:     { series: 2, seriesFrom: { week: 2, series: 3 }, rest: 60, hold: [15, 20], reps: { empurrar: [6, 10], puxar: [5, 8], pernas: [8, 12], quadril: [10, 15], core: [8, 12], condicionamento: [10, 15], mobilidade: [6, 10] } },
-    basic:        { series: 3, rest: 75, hold: [20, 30], reps: { empurrar: [6, 10], puxar: [5, 8], pernas: [10, 15], quadril: [12, 15], core: [10, 15], condicionamento: [12, 20], mobilidade: [8, 10] } },
-    intermediate: { series: 3, rest: 75, hold: [30, 45], reps: { empurrar: [8, 12], puxar: [6, 10], pernas: [12, 20], quadril: [15, 20], core: [12, 20], condicionamento: [15, 20], mobilidade: [8, 12] } },
+    beginner:     { series: 2, seriesFrom: { week: 2, series: 3 }, rest: 45, hold: [15, 20], reps: { empurrar: [6, 10], puxar: [5, 8], pernas: [8, 12], quadril: [10, 15], core: [8, 12], condicionamento: [10, 15], mobilidade: [6, 10] } },
+    basic:        { series: 3, rest: 60, hold: [20, 30], reps: { empurrar: [6, 10], puxar: [5, 8], pernas: [10, 15], quadril: [12, 15], core: [10, 15], condicionamento: [12, 20], mobilidade: [8, 10] } },
+    intermediate: { series: 3, rest: 60, hold: [30, 45], reps: { empurrar: [8, 12], puxar: [6, 10], pernas: [12, 20], quadril: [15, 20], core: [12, 20], condicionamento: [15, 20], mobilidade: [8, 12] } },
     advanced:     { series: 4, rest: 90, hold: [45, 60], reps: { empurrar: [8, 12], puxar: [6, 10], pernas: [12, 20], quadril: [15, 20], core: [15, 20], condicionamento: [15, 25], mobilidade: [8, 12] } },
 };
 /** Ordem de padrões em cada sessão por objetivo; padrões sem exercício disponível (ex.: puxar sem barra) são pulados. */
@@ -133,15 +133,20 @@ export const mainBlocksFor = (minutes: number): number => minutes <= 10 ? 2 : mi
 export const cycleWeek = (dayIndex: number): number => Math.min(3, Math.floor(dayIndex / 7));
 const ramp = ([floor, top]: [number, number], week: number): number => floor + Math.round((top - floor) * week / 3);
 export function seriesAt(level: CoachLevel, week: number): number { const rx = PRESCRIPTION[level]; return rx.seriesFrom && week >= rx.seriesFrom.week ? rx.seriesFrom.series : rx.series; }
-/** Segundos de bloco para `reps` no ritmo do exercício, com 15 % de folga, em múltiplos de 5. */
-const secondsFor = (e: Exercise, reps: number): number => Math.min(180, Math.max(5, Math.ceil(reps * e.ritmoMs / 1000 * 1.15 / 5) * 5));
+/**
+ * Teto de segundos de um bloco por `reps` (issue #32): o ritmo do catálogo é o de jogo; a repetição controlada
+ * leva ~1,6× isso, mais 5 s para se posicionar. No treino o bloco por reps conta para cima e termina pela meta;
+ * este valor serve ao orçamento de tempo e ao aviso de "passou do tempo de referência". Múltiplos de 5.
+ */
+const TEMPO: Record<CoachLevel, number> = { beginner: 1.6, basic: 1.5, intermediate: 1.4, advanced: 1.3 };
+const secondsFor = (e: Exercise, reps: number, level: CoachLevel = 'beginner'): number => Math.min(180, Math.max(10, Math.ceil((reps * e.ritmoMs / 1000 * TEMPO[level] + 5) / 5) * 5));
 /** Bloco principal prescrito: reps pela faixa do padrão (ou segundos, se isométrico) na semana do ciclo. */
 export function prescribeSet(e: Exercise, level: CoachLevel, week = 0, series = 1): SetSpec {
     const rx = PRESCRIPTION[level];
     const extra = series > 1 ? { series } : {};
     if (e.tipo === 'tempo') return { exerciseId: e.id, seconds: Math.min(180, Math.max(5, ramp(rx.hold, week))), ...extra };
     const reps = Math.min(100, Math.max(1, ramp(rx.reps[patternOf(e)], week)));
-    return { exerciseId: e.id, seconds: secondsFor(e, reps), reps, ...extra };
+    return { exerciseId: e.id, seconds: secondsFor(e, reps, level), reps, ...extra };
 }
 /** Aquecimento e volta à calma: um bloco cada, por tempo, com reps leves pelo ritmo. */
 const easySet = (e: Exercise, seconds: number): SetSpec => ({ exerciseId: e.id, seconds, ...(e.tipo === 'reps' ? { reps: Math.max(1, Math.floor(seconds * 1000 / e.ritmoMs * 0.7)) } : {}) });
