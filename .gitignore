@@ -25,3 +25,7 @@ EXERGAME_PROJETO.md
 marketing/
 voz-amostras/
 wrangler.toml
+
+# Chaves de assinatura Android (issue #28): ficam fora do repositório
+*.keystore
+*.jks

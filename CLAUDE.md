@@ -53,6 +53,7 @@ curl -sI https://move.mundocapi.com/app/ | head -1
 | `docs/GAMES.md` | Mecânica/gestos/duração de cada mini-jogo |
 | `docs/ARCHITECTURE.md` | Camadas, comunicação, deploy, runtime |
 | `docs/movimentos.md` | Catálogo de movimentos detectáveis + pictogramas |
+| `docs/ANDROID.md` | Plano para virar app Android (TWA primeiro, Capacitor depois, Play Store); issue #28 |
 
 ## Handoff MoveMove Coach
 
