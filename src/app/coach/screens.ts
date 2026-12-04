@@ -530,11 +530,12 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     function holdForStart() {
         if (!waitingFrame || holdTimer !== undefined) return;
         let left = FRAME_HOLD_S;
-        const show = () => { if (countdownEl) countdownEl.textContent = `Segure a posição · ${left}`; };
+        const show = () => { const t = `Segure a posição · ${left}`; if (countdownEl) countdownEl.textContent = t; liveHandle?.setGuide(true, t); };
         show(); personal.say(PERSONAL.calibrating, true);
         holdTimer = window.setInterval(() => { left--; if (left <= 0) { clearHold(); waitingDone(); } else show(); }, 1000);
     }
-    function loseHold() { if (holdTimer === undefined) return; clearHold(); if (countdownEl && waitingFrame) countdownEl.textContent = 'Entre no quadro para começar'; }
+    const ENTER_FRAME = 'Entre no quadro para começar';
+    function loseHold() { if (holdTimer === undefined) return; clearHold(); if (countdownEl && waitingFrame) { countdownEl.textContent = ENTER_FRAME; liveHandle?.setGuide(true, ENTER_FRAME); } }
     let index = 0, completed = 0, reps = 0, seconds = 0, remaining = r.sets[0].seconds, running = false, rest = false, pain = false, finished = false;
     // Séries dentro do bloco: `serie` é a atual (1-based); `seriesPause` é a pausa entre séries; os acumuladores somam até o bloco fechar.
     let serie = 1, seriesPause = false, blockRepsAcc = 0, blockSecondsAcc = 0;
@@ -617,7 +618,25 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     const voiceControl = h('label', { class: 'coach-check coach-workout-voice' }, voice, coachIcon('voice', 18), h('span', null, 'Voz local'));
     let mode: StageMode = stageMode();
     let playButton: HTMLButtonElement | null = null;
+    // Espelho de academia (issue #42): número gigante de reps, chip de estado e cartão de correção sobre o vídeo.
+    let repsBig: HTMLElement | null = null, stateChip: HTMLElement | null = null, cueTimer: number | undefined;
+    function syncState() {
+        if (!stateChip) return;
+        const label = waitingFrame ? 'Esperando' : countingDown() ? 'Preparando' : running ? 'Contando' : remaining > 0 ? 'Pausado' : 'Fim';
+        stateChip.querySelector('span')!.textContent = label;
+        stateChip.classList.toggle('is-running', running);
+        stateChip.classList.toggle('is-waiting', waitingFrame || countingDown());
+    }
+    function showCue(title: string, body: string, ok = false) {
+        if (!stageHost || mode !== 'stage') return;
+        stageHost.querySelector('.coach-mirror-cue')?.remove();
+        const cue = h('div', { class: 'coach-mirror-cue' + (ok ? ' is-ok' : ''), role: 'status' }, h('strong', null, title), h('span', null, body));
+        stageHost.append(cue);
+        if (cueTimer !== undefined) window.clearTimeout(cueTimer);
+        cueTimer = window.setTimeout(() => { cueTimer = undefined; cue.remove(); }, 3000);
+    }
     function syncPlay() {
+        syncState();
         if (!playButton) return;
         const counting = countingDown() || waitingFrame;
         playButton.replaceChildren(coachIcon(running || counting ? 'pause' : 'play', 20), h('span', null, counting ? 'Cancelar' : running ? 'Pausar' : 'Iniciar'));
@@ -642,7 +661,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         waitingFrame = true;
         countdownEl = h('div', { class: 'coach-countdown is-wait', role: 'status', 'aria-live': 'polite' }, 'Entre no quadro para começar');
         (stageHost ?? body).append(countdownEl);
-        liveHandle?.setGuide(true);
+        liveHandle?.setGuide(true, ENTER_FRAME);
         personal.say(PERSONAL.enterFrame);
         syncPlay();
     }
@@ -861,12 +880,13 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                         if (next !== pendingReps) {
                             actual.value = String(next);
                             pendingReps = next;
+                            if (repsBig) repsBig.textContent = String(next);
                             persist();
                         }
                         // Meta batida pela câmera (issue #31): avisa e, no automático, fecha a série sozinho.
                         const target = r!.sets[index].reps;
                         if (running && target && next >= target && !repsReached) {
-                            repsReached = true; doneBeep(); say(PERSONAL.targetHit, true);
+                            repsReached = true; doneBeep(); say(PERSONAL.targetHit, true); showCue('Meta batida', 'Mandou bem!', true);
                             if (auto) { stop(); autoTimer = window.setTimeout(() => { autoTimer = undefined; advance(true); }, 1500); }
                         }
                     }
@@ -877,18 +897,19 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                     else if (event.kind === 'failed') waitingDone(); // Sem câmera, o treino segue como manual.
                     // Personal (issue #33): orienta o enquadramento enquanto espera e corrige a repetição rasa durante o bloco (no máximo a cada 4 s).
                     else if (event.kind === 'issue') { if (!running && event.issue) personal.say(PERSONAL_FRAMING[event.issue]); }
-                    else if (event.kind === 'shallow') { const now = performance.now(); if (running && now - lastCueAt >= 4000) { lastCueAt = now; personal.say(event.cue); } }
+                    else if (event.kind === 'shallow') { const now = performance.now(); if (running && now - lastCueAt >= 4000) { lastCueAt = now; personal.say(event.cue); showCue('Repetição rasa', event.cue); } }
                 }, [
                     // Gestos da mão (issues #29, #31 e #36): os alvos no vídeo fazem o mesmo que os botões Iniciar/Pausar e Série feita/Confirmar; no descanso, pausam o relógio ou pulam a espera.
                     { target: PAUSE_TARGET, label: () => rest ? (running ? 'Pausar' : remaining > 0 ? 'Retomar' : null) : running || countingDown() || waitingFrame ? 'Pausar' : remaining > 0 ? 'Iniciar' : null,
                         toggle: () => { if (countingDown() || waitingFrame) cancelCountdown(); else if (running) pause(); else start(); } },
-                    { target: NEXT_TARGET, label: () => rest ? 'Pular' : 'Próximo',
+                    { target: NEXT_TARGET, label: () => rest ? 'Pular espera' : setSeries(r!.sets[index]) > 1 && serie < setSeries(r!.sets[index]) ? 'Finalizar série' : 'Finalizar bloco',
                         toggle: () => advance(rest || !(exercise.tipo === 'reps' && !(actual.valueAsNumber >= 1))) },
                 ]);
                 cameraCleanup = camera.destroy;
                 handle = camera;
                 liveHandle = camera;
-                if (waitingFrame) camera.setGuide(true);
+                camera.setOverlay({ focus: true }); // espelho de academia (issue #42): articulações lidas e ângulos
+                if (waitingFrame) camera.setGuide(true, countdownEl?.textContent ?? ENTER_FRAME);
                 if (swap) void camera.cameraCount().then(total => { if (token === cameraToken) swap.hidden = total < 2; });
                 host.replaceChildren(camera.el);
             } catch {
@@ -979,8 +1000,9 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         actual = number(pendingReps, 0, 1000, () => actual.setCustomValidity(''));
         actual.addEventListener('input', () => {
             const value = actual.valueAsNumber;
-            if (Number.isInteger(value) && value >= 0 && value <= 1000) { pendingReps = value; persist(); }
+            if (Number.isInteger(value) && value >= 0 && value <= 1000) { pendingReps = value; if (repsBig) repsBig.textContent = String(value); persist(); }
         });
+        repsBig = null; stateChip = null;
         // Descanso com câmera (issue #36): a câmera fica aberta já no exercício que vem, com os gestos de Pausar e Pular.
         const restExercise = rest ? (seriesPause ? exercise : upcoming ? getExercise(upcoming.exerciseId) ?? null : null) : null;
         const camera = rest ? (restExercise && cameraEnabled ? workoutCamera(restExercise) : null) : workoutCamera(exercise);
@@ -1037,18 +1059,35 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                 iconButton('close', 'Encerrar treino', summary),
                 h('div', { class: 'coach-stage-progress' }, h('span', null, progressText), progress),
                 h('div', { class: 'coach-stage-tools' }, camera?.toggle, camera?.swap, fullscreenToggle(), menuButton), menuPanel);
-            const bottom = h('footer', { class: 'coach-stage-bottom' },
+            // Espelho de academia (issue #42): com a câmera contando, o número gigante é a repetição e o relógio vira chip de estado.
+            const mirror = showCamera && !rest;
+            let readout: HTMLElement;
+            if (mirror) {
+                stateChip = h('div', { class: 'coach-mirror-state' }, h('i', { 'aria-hidden': 'true' }), h('span', null, ''), exercise.tipo === 'reps' ? count : null);
+                if (exercise.tipo === 'reps') {
+                    repsBig = h('strong', { class: 'coach-mirror-big' }, String(pendingReps));
+                    const hero = h('button', { type: 'button', class: 'coach-mirror-hero', 'aria-label': 'Repetições contadas; toque para corrigir', on: { click: () => bottom.classList.toggle('show-stepper') } },
+                        repsBig, h('small', null, set.reps ? `reps · meta ${set.reps}` : 'reps'));
+                    readout = h('div', { class: 'coach-stage-readout is-mirror' }, hero, stateChip, repsField(exercise));
+                } else {
+                    readout = h('div', { class: 'coach-stage-readout is-mirror' }, h('div', { class: 'coach-stage-count' }, count, h('small', null, 'segundos')), stateChip);
+                }
+            } else {
+                readout = h('div', { class: 'coach-stage-readout' },
+                    h('div', { class: 'coach-stage-count' }, count, h('small', null, rest ? 'descanso' : countUp() ? 'tempo da série' : 'tempo do bloco')),
+                    repsField(exercise));
+            }
+            const bottom: HTMLElement = h('footer', { class: 'coach-stage-bottom' },
                 h('h2', { class: 'coach-stage-name' }, rest ? (seriesPause ? 'Pausa' : 'Descanso') : exercise.nome,
-                    !rest && seriesText ? h('span', { class: 'coach-stage-target' }, seriesText) : null,
-                    !rest && set.reps ? h('span', { class: 'coach-stage-target' }, 'meta ' + set.reps + ' reps') : null),
+                    !rest && seriesText && !mirror ? h('span', { class: 'coach-stage-target' }, seriesText) : null,
+                    !rest && set.reps && !mirror ? h('span', { class: 'coach-stage-target' }, 'meta ' + set.reps + ' reps') : null),
                 rest ? null : h('p', { class: 'coach-stage-instruction' }, exercise.instrucao + (set.reps && totalSeries > 1 ? ' ' + EFFORT_CUE : '')),
                 camera && cameraEnabled && !camera.available ? camera.host : null,
-                h('div', { class: 'coach-stage-readout' },
-                    h('div', { class: 'coach-stage-count' }, count, h('small', null, rest ? 'descanso' : countUp() ? 'tempo da série' : 'tempo do bloco')),
-                    repsField(exercise)),
-                actions, exit);
-            stageHost = h('section', { class: 'coach-stage' }, media,
+                readout, actions, exit);
+            if (mirror) top.querySelector('.coach-stage-progress span')!.textContent = (seriesText ?? 'Bloco ' + (index + 1)) + ' · ' + exercise.nome;
+            stageHost = h('section', { class: 'coach-stage' + (mirror ? ' is-mirror' : '') }, media,
                 h('div', { class: 'coach-stage-shade is-top' }), h('div', { class: 'coach-stage-shade is-bottom' }), top, bottom);
+            syncState();
             body.append(stageHost);
         } else {
             const hero = h('section', { class: 'coach-workout-hero' },

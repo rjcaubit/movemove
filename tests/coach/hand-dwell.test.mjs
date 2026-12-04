@@ -58,8 +58,9 @@ test('sem espelho o x inverte, e um pulso pouco visível não conta', () => {
 
 test('os alvos de pausa e de próximo ficam em cantos opostos e não se sobrepõem (issue #31)', async () => {
   const { NEXT_TARGET } = await import('../../src/app/coach/hand-dwell.ts');
-  assert.ok(NEXT_TARGET.u < .5 && PAUSE_TARGET.u > .5);
-  assert.ok(Math.abs(NEXT_TARGET.u - PAUSE_TARGET.u) * ASPECT > NEXT_TARGET.r + PAUSE_TARGET.r);
+  // Pílula centralizada no alto (issue #42) e anel de pausa no canto direito, sem se tocarem.
+  assert.equal(NEXT_TARGET.shape, 'pill');
+  assert.ok(NEXT_TARGET.u + NEXT_TARGET.w / 2 < PAUSE_TARGET.u - PAUSE_TARGET.r / ASPECT);
   // Com a câmera espelhada o keypoint já está em coordenadas de tela: a mão no alvo da esquerda não conta para o da direita.
   const atNext = { left: { x: NEXT_TARGET.u, y: NEXT_TARGET.v, visibility: 1 } };
   assert.ok(new HandDwell().update(frame(0, atNext), true, ASPECT, 0, NEXT_TARGET).inside);
@@ -68,14 +69,15 @@ test('os alvos de pausa e de próximo ficam em cantos opostos e não se sobrepõ
 
 test('em retrato o anel encolhe e entra para dentro da borda; em paisagem não muda (issue #34)', async () => {
   const { NEXT_TARGET, placeTarget } = await import('../../src/app/coach/hand-dwell.ts');
-  assert.deepEqual(placeTarget(NEXT_TARGET, 4 / 3), NEXT_TARGET);
-  const portrait = placeTarget(NEXT_TARGET, 3 / 4);
-  assert.ok(portrait.r < NEXT_TARGET.r, 'raio menor em retrato');
-  const leftEdge = portrait.u - portrait.r / (3 / 4);
-  assert.ok(leftEdge >= .03 - 1e-9, `anel dentro da imagem (borda em ${leftEdge.toFixed(3)})`);
-  const right = placeTarget(PAUSE_TARGET, 3 / 4);
-  assert.ok(right.u + right.r / (3 / 4) <= .97 + 1e-9);
-  // A detecção usa o alvo ajustado: a mão no centro original (u .14) em retrato continua dentro.
-  const dwell = new HandDwell();
-  assert.ok(dwell.update(frame(0, { right: { x: NEXT_TARGET.u, y: NEXT_TARGET.v, visibility: 1 } }), true, 3 / 4, 0, NEXT_TARGET).inside);
+  assert.deepEqual(placeTarget(PAUSE_TARGET, 4 / 3), PAUSE_TARGET);
+  const portrait = placeTarget(PAUSE_TARGET, 3 / 4);
+  assert.ok(portrait.r < PAUSE_TARGET.r, 'raio menor em retrato');
+  assert.ok(portrait.u + portrait.r / (3 / 4) <= .97 + 1e-9, 'anel dentro da imagem');
+  // A detecção usa o alvo ajustado: a mão no centro original em retrato continua dentro.
+  assert.ok(new HandDwell().update(frame(0, { right: { x: PAUSE_TARGET.u, y: PAUSE_TARGET.v, visibility: 1 } }), true, 3 / 4, 0, PAUSE_TARGET).inside);
+  // A pílula não muda com o formato e conta a mão em toda a sua largura, não só no centro.
+  assert.deepEqual(placeTarget(NEXT_TARGET, 3 / 4), NEXT_TARGET);
+  const edge = { x: NEXT_TARGET.u + NEXT_TARGET.w / 2 - .02, y: NEXT_TARGET.v, visibility: 1 };
+  assert.ok(new HandDwell().update(frame(0, { left: edge }), true, ASPECT, 0, NEXT_TARGET).inside);
+  assert.ok(!new HandDwell().update(frame(0, { left: { ...edge, y: NEXT_TARGET.v + NEXT_TARGET.r * 1.5 } }), true, ASPECT, 0, NEXT_TARGET).inside);
 });

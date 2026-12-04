@@ -7,6 +7,7 @@ import { assessFrame } from './assessment.ts';
 import { formCue } from './form-cues.ts';
 import { gestureBeep, repBeep, shallowBeep } from './beeps.ts';
 import { HandDwell, placeTarget, type DwellTarget } from './hand-dwell.ts';
+import { angleBadges } from './joint-angles.ts';
 import { loadPrefs, savePrefs } from '../services/prefs.ts';
 import { estimateEnabled } from './camera-prefs.ts';
 import { cameraName } from '../services/cameraName.ts';
@@ -27,7 +28,7 @@ export type LiveEvent = { kind:'rep'; count:number; amplitude:number } | { kind:
  | { kind:'framed' } | { kind:'unframed' }
  /** Para a voz do modo personal (issue #33): problema de enquadramento (no máximo a cada 4 s) e repetição rasa com a dica do detector. */
  | { kind:'issue'; issue:FramingIssue } | { kind:'shallow'; cue:string };
-export interface LiveCameraHandle { el:HTMLElement; destroy:()=>void; /** Quantas câmeras o aparelho tem (0 se não der para listar). */ cameraCount:()=>Promise<number>; /** Troca para a câmera seguinte e guarda a escolha; devolve o nome dela, ou null se só há uma. */ nextCamera:()=>Promise<string|null>; /** Silhueta-guia sobre o vídeo enquanto o treino espera o enquadramento (issue #35). */ setGuide:(on:boolean)=>void; /** Sobreposição do laboratório (issue #41): boneco de referência alinhado ao corpo, articulações do detector destacadas, quadro congelado. */ setOverlay:(o:Partial<LabOverlay>)=>void }
+export interface LiveCameraHandle { el:HTMLElement; destroy:()=>void; /** Quantas câmeras o aparelho tem (0 se não der para listar). */ cameraCount:()=>Promise<number>; /** Troca para a câmera seguinte e guarda a escolha; devolve o nome dela, ou null se só há uma. */ nextCamera:()=>Promise<string|null>; /** Silhueta-guia sobre o vídeo enquanto o treino espera o enquadramento (issue #35), com o aviso desenhado no quadro. */ setGuide:(on:boolean,label?:string)=>void; /** Sobreposição do laboratório (issue #41): boneco de referência alinhado ao corpo, articulações do detector destacadas, quadro congelado. */ setOverlay:(o:Partial<LabOverlay>)=>void }
 export interface LabOverlay { ghost:boolean; focus:boolean; frozen:boolean }
 /** Controle por gesto (issues #29 e #31): um alvo no vídeo; `label` diz o que a mão parada nele fará agora (null esconde o alvo); `toggle` executa. */
 export interface GestureControl { target:DwellTarget; label:()=>string|null; toggle:()=>void }
@@ -62,7 +63,8 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
   if(nose&&la&&ra&&lh&&rh){const feet=(la.y+ra.y)/2,x=(lh.x+rh.x)/2,height=feet-nose.y+.04;if(!anchor){anchor={x,feet,height};ghostStart=f.timestamp;}else{anchor.x+=(x-anchor.x)*.05;anchor.feet+=(feet-anchor.feet)*.05;anchor.height=Math.max(anchor.height*.995,height);}}
   if(!anchor){view.setGhost(null);return;}const sk=anim(f.timestamp-ghostStart);const sc=anchor.height/(FIG.GROUND-box.top),ar=view.aspect();const M=(p:{x:number;y:number})=>({x:anchor!.x+(p.x-box.cx)*sc/ar,y:anchor!.feet-(FIG.GROUND-p.y)*sc});
   view.setGhost({head:M(sk.head),r:14*sc,near:sk.near.map(l=>l.map(M)),far:sk.far.map(l=>l.map(M))});};
- const focusStyle=(color:string)=>view.setStyle(overlay.focus?{color,highlight:{joints:detector!.focusJoints,color:detector!.liveAmplitude>=.75?SKELETON_READY:'#ff6a3d'}}:{color});
+ /** Articulações lidas em destaque e ângulo em etiqueta (issues #41 e #42): verde dentro da faixa, laranja fora. */
+ const focusStyle=(color:string,f:PoseFrame)=>view.setStyle(overlay.focus?{color,highlight:{joints:detector!.focusJoints,color:detector!.liveAmplitude>=.75?SKELETON_READY:'#ff6a3d'},badges:angleBadges(f,detector!.focusJoints,view.aspect())}:{color});
  /** Rotação do aparelho (issue #30): a câmera reabre na orientação nova; um só pedido por vez, compartilhado com "Trocar câmera". */
  const orientation=typeof matchMedia==='function'?matchMedia('(orientation: portrait)'):null;let portraitOpen=portraitNow(),orientTimer:number|undefined,switching=false;
  const onOrientation=()=>{if(orientTimer!==undefined)window.clearTimeout(orientTimer);orientTimer=window.setTimeout(()=>{orientTimer=undefined;if(disposed||switching||!runtime.isRunning||portraitNow()===portraitOpen)return;void reopen(runtime.detector.activeCamera()?.deviceId||loadPrefs().cameraId,'Ajustando a câmera à orientação…');},400);};
@@ -92,7 +94,7 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
   if(!stableAt)stableAt=f.timestamp;if(f.timestamp-stableAt<700){status('Mantenha a posição para calibrar.');view.setStyle({color:SKELETON_SEARCH});return;}frame();view.setStyle({color:partial?SKELETON_PARTIAL:SKELETON_READY});if(!active()){detector.reset();status(partial?'Estimando com o corpo parcial. Inicie o cronômetro.':'Enquadramento pronto. Inicie o cronômetro.');return;}
   n++;confidence+=a.confidence;coverage+=a.coverage;if(rep&&rep.process(f)){count++;const full=rep.lastAmplitude>=.75;if(full){good++;repBeep();}else{shallowBeep();onEvent?.({kind:'shallow',cue:formCue(ex.detector).live});}amp+=rep.lastAmplitude;ampN++;onEvent?.({kind:'rep',count,amplitude:rep.lastAmplitude});status(full?`Repetição ${count} detectada.`:`Repetição ${count} contada, mais rasa. ${formCue(ex.detector).live} Só se for confortável.`);}
   if(hold){activeMs+=dt;if(hold.process(f)){const before=Math.floor(holdMs/1000);holdMs+=dt;amp+=hold.liveAmplitude;ampN++;const now=Math.floor(holdMs/1000);if(now!==before)onEvent?.({kind:'hold',seconds:now});status(`Sustentação observada: ${now} s`);}else status(`Posição-alvo ainda não identificada. ${formCue(ex.detector).live}`);}
-  emit(detector.liveAmplitude);focusStyle(partial?SKELETON_PARTIAL:SKELETON_READY);
+  emit(detector.liveAmplitude);focusStyle(partial?SKELETON_PARTIAL:SKELETON_READY,f);
  });
  void runtime.ensureStarted(undefined,camOpts(loadPrefs().cameraId)).then(()=>{if(disposed)return;attach();status('Posicione o corpo inteiro na imagem.');onEvent?.({kind:'ready'});}).catch((err:unknown)=>{if(disposed)return;status(cameraFailure(err));onEvent?.({kind:'failed'});});
  /** Troca de câmera (issue #25): a seguinte da lista do aparelho; a escolha vale também para os jogos. */
@@ -102,5 +104,5 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
   if(!await reopen(pick.deviceId,`Trocando para ${name}…`))return null;
   savePrefs({cameraId:pick.deviceId});status(tip?`${name}: ${tip.toLocaleLowerCase('pt-BR')}.`:`${name} ligada.`);return name;
  }
- return{el,destroy:stop,cameraCount,nextCamera,setGuide:on=>view.setGuide(on),setOverlay:o=>{overlay={...overlay,...o};if(!overlay.ghost){view.setGhost(null);anchor=null;}}};
+ return{el,destroy:stop,cameraCount,nextCamera,setGuide:(on,label)=>view.setGuide(on,label),setOverlay:o=>{overlay={...overlay,...o};if(!overlay.ghost){view.setGhost(null);anchor=null;}}};
 }

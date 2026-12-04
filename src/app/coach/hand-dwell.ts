@@ -8,12 +8,12 @@ import { KP, type PoseFrame } from '../../pose/types.ts';
  * Coordenadas do alvo são as da imagem exibida (u da esquerda para a direita na tela,
  * v de cima para baixo, 0..1); `r` em unidades da altura do quadro.
  */
-export interface DwellTarget { u: number; v: number; r: number }
+export interface DwellTarget { u: number; v: number; r: number; /** Anel (padrão) ou pílula centrada em (u, v) com largura `w` em fração da largura e altura 2·r (issue #42). */ shape?: 'ring' | 'pill'; w?: number }
 
 /** Canto superior da imagem, do lado em que a mão direita aparece com a câmera espelhada. */
-export const PAUSE_TARGET: DwellTarget = { u: .86, v: .17, r: .11 };
-/** Canto oposto (mão esquerda): "Próximo" fecha a série ou o bloco (issue #31). */
-export const NEXT_TARGET: DwellTarget = { u: .14, v: .17, r: .11 };
+export const PAUSE_TARGET: DwellTarget = { u: .88, v: .11, r: .085 };
+/** Pílula centralizada no alto, como o botão de um espelho de academia: fecha a série ou o bloco (issues #31 e #42). */
+export const NEXT_TARGET: DwellTarget = { u: .5, v: .11, r: .045, shape: 'pill', w: .4 };
 export const DWELL_MS = 1500;
 /** Depois de disparar, ignora o alvo por este tempo, e só volta a armar quando a mão sair. */
 export const COOLDOWN_MS = 1500;
@@ -28,6 +28,7 @@ const EDGE = .03;
  * é empurrado para dentro, para o anel nunca sair cortado na borda do celular. Desenho e detecção usam o mesmo.
  */
 export function placeTarget(target: DwellTarget, aspect: number): DwellTarget {
+    if (target.shape === 'pill') return target;
     const r = target.r * Math.min(1, aspect);
     const rw = r / aspect;
     const u = Math.min(1 - rw - EDGE, Math.max(rw + EDGE, target.u));
@@ -70,9 +71,9 @@ function handInside(frame: PoseFrame, wrist: number, otherWrist: number, otherSh
     const k = frame.keypoints[wrist];
     if (!k || (k.visibility ?? 1) < MIN_VISIBILITY) return false;
     const u = mirrored ? k.x : 1 - k.x;
-    const du = (u - target.u) * aspect;
     const dv = k.y - target.v;
-    if (du * du + dv * dv > target.r * target.r) return false;
+    if (target.shape === 'pill') { if (Math.abs(u - target.u) > (target.w ?? .3) / 2 || Math.abs(dv) > target.r) return false; }
+    else { const du = (u - target.u) * aspect; if (du * du + dv * dv > target.r * target.r) return false; }
     const other = frame.keypoints[otherWrist];
     const shoulder = frame.keypoints[otherShoulder];
     if (other && (other.visibility ?? 1) >= MIN_VISIBILITY && shoulder && (shoulder.visibility ?? 1) >= MIN_VISIBILITY && other.y < shoulder.y) return false;

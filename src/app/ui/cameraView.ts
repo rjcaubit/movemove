@@ -33,7 +33,7 @@ export interface SkeletonStyle {
 const BADGE_COLOR = '#e8843c';
 
 /** Alvo do gesto de pausa (issue #29), em coordenadas da imagem exibida; `progress` 0..1 preenche o anel. */
-export interface Hotspot { u: number; v: number; r: number; progress: number; label: string }
+export interface Hotspot { u: number; v: number; r: number; progress: number; label: string; shape?: 'ring' | 'pill'; w?: number }
 /** Boneco de referência sobre o vídeo (issue #41), nas mesmas coordenadas normalizadas dos keypoints. */
 export interface GhostPose { head: { x: number; y: number }; r: number; near: Array<Array<{ x: number; y: number }>>; far: Array<Array<{ x: number; y: number }>> }
 const GHOST_COLOR = '#ff6a3d';
@@ -59,6 +59,7 @@ export class CameraView {
   private mirrored = true;
   private hotspots: Hotspot[] = [];
   private guide = false;
+  private guideLabel = '';
   private ghost: GhostPose | null = null;
   private lastResumeAt = 0;
 
@@ -100,7 +101,7 @@ export class CameraView {
   aspect(): number { return this.video.videoWidth && this.video.videoHeight ? this.video.videoWidth / this.video.videoHeight : 4 / 3; }
   setHotspots(spots: Hotspot[]): void { this.hotspots = spots; }
   /** Silhueta-guia (issue #35): onde o corpo inteiro deve ficar enquanto o treino espera o enquadramento. */
-  setGuide(on: boolean): void { this.guide = on; }
+  setGuide(on: boolean, label = ''): void { this.guide = on; this.guideLabel = label; }
   setGhost(ghost: GhostPose | null): void { this.ghost = ghost; }
 
   /** Ajuste efetivo agora (resolve o 'auto' pelo formato do vídeo × caixa). */
@@ -191,7 +192,8 @@ export class CameraView {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    ctx.lineWidth = unit;
+    // Traço mais presente e pontos brancos nas articulações (issue #42), como num espelho de academia.
+    ctx.lineWidth = unit * 1.35;
     ctx.strokeStyle = this.style.color;
     ctx.shadowColor = this.style.color;
     ctx.shadowBlur = unit * 2.2;
@@ -210,10 +212,13 @@ export class CameraView {
       if (!k) continue;
       const [x, y] = P(k);
       const isHl = !!hl && hl.joints.includes(j);
-      ctx.fillStyle = isHl ? hl!.color : this.style.color;
       ctx.beginPath();
-      ctx.arc(x, y, unit * (isHl ? 1.9 : 1.3), 0, Math.PI * 2);
+      ctx.arc(x, y, unit * (isHl ? 2 : 1.35), 0, Math.PI * 2);
+      ctx.fillStyle = isHl ? hl!.color : '#ffffff';
       ctx.fill();
+      ctx.lineWidth = unit * 0.5;
+      ctx.strokeStyle = isHl ? '#ffffff' : this.style.color;
+      ctx.stroke();
     }
     const nose = ok(KP.NOSE);
     if (nose) {
@@ -235,7 +240,8 @@ export class CameraView {
     const lh = ok(KP.LEFT_HIP); const rh = ok(KP.RIGHT_HIP);
     const midX = lh && rh ? (P(lh)[0] + P(rh)[0]) / 2 : cw / 2;
     const fontPx = Math.round(unit * 4.6);
-    ctx.font = `700 ${fontPx}px Sora, system-ui, sans-serif`;
+    const color = this.style.highlight?.color ?? BADGE_COLOR;
+    ctx.font = `700 ${fontPx}px Barlow, system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     for (const b of badges) {
       const k = ok(b.joint);
@@ -244,7 +250,7 @@ export class CameraView {
       const dir = x >= midX ? 1 : -1;
       const r = unit * 5.2;
       ctx.lineWidth = unit * 0.9;
-      ctx.strokeStyle = BADGE_COLOR;
+      ctx.strokeStyle = color;
       ctx.beginPath();
       if (dir > 0) ctx.arc(x, y, r, -Math.PI / 3, Math.PI / 3);
       else ctx.arc(x, y, r, Math.PI * 2 / 3, Math.PI * 4 / 3);
@@ -295,6 +301,24 @@ export class CameraView {
     ctx.moveTo(X(-.055), Y(.68)); ctx.lineTo(X(-.065), Y(.83)); ctx.lineTo(X(-.075), Y(.97));
     ctx.moveTo(X(.055), Y(.68)); ctx.lineTo(X(.065), Y(.83)); ctx.lineTo(X(.075), Y(.97));
     ctx.stroke();
+    ctx.setLineDash([]);
+    // Aviso entre a pílula de gesto (até ~15% da altura) e a cabeça da silhueta (a partir de ~31%), dentro do quadro.
+    if (this.guideLabel) {
+      const fontPx = Math.max(13, Math.round(dh * .032));
+      ctx.font = `600 ${fontPx}px Barlow, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(this.guideLabel).width;
+      const bw = Math.min(dw - unit * 4, tw + fontPx * 1.4), bh = fontPx * 1.9;
+      const bx = cx - bw / 2, by = Y(.235) - bh / 2;
+      ctx.fillStyle = 'rgba(21, 19, 17, .62)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, bh / 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(244, 238, 231, .95)';
+      ctx.fillText(this.guideLabel, cx, Y(.235) + fontPx * .05, bw - fontPx);
+      ctx.textAlign = 'start';
+    }
     ctx.restore();
   }
 
@@ -326,6 +350,7 @@ export class CameraView {
     const x = ox + spot.u * dw;
     const y = oy + spot.v * dh;
     const r = spot.r * dh;
+    if (spot.shape === 'pill') { this.drawPill(ctx, spot, x, y, (spot.w ?? .3) * dw, r * 2, unit); return; }
     ctx.lineCap = 'round';
     ctx.lineWidth = unit * 0.8;
     ctx.strokeStyle = 'rgba(244, 238, 231, .45)';
@@ -352,6 +377,40 @@ export class CameraView {
     ctx.fillStyle = 'rgba(244, 238, 231, .9)';
     ctx.fillText(spot.label, x, y);
     ctx.textAlign = 'start';
+  }
+
+  /** Alvo em pílula (issue #42): fundo escuro translúcido, borda discreta, preenche da esquerda conforme a mão fica, rótulo com um quadradinho. */
+  private drawPill(ctx: CanvasRenderingContext2D, spot: Hotspot, cx: number, cy: number, w: number, hgt: number, unit: number): void {
+    const x = cx - w / 2, y = cy - hgt / 2, rr = hgt / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, hgt, rr);
+    ctx.fillStyle = 'rgba(21, 19, 17, .62)';
+    ctx.fill();
+    if (spot.progress > 0) {
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = BADGE_COLOR;
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(x, y, w * spot.progress, hgt);
+      ctx.restore();
+    }
+    ctx.lineWidth = Math.max(1.5, unit * 0.5);
+    ctx.strokeStyle = spot.progress > 0 ? BADGE_COLOR : 'rgba(244, 238, 231, .5)';
+    ctx.stroke();
+    const fontPx = Math.round(Math.min(hgt * 0.42, unit * 4));
+    ctx.font = `600 ${fontPx}px Barlow, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const sq = fontPx * 0.55;
+    const tw = ctx.measureText(spot.label).width;
+    const startX = cx - (tw + sq + fontPx * 0.5) / 2;
+    ctx.fillStyle = BADGE_COLOR;
+    ctx.fillRect(startX, cy - sq / 2, sq, sq);
+    ctx.fillStyle = 'rgba(244, 238, 231, .95)';
+    ctx.textAlign = 'left';
+    ctx.fillText(spot.label, startX + sq + fontPx * 0.5, cy + fontPx * 0.05);
+    ctx.restore();
   }
 
   destroy(): void {

@@ -464,8 +464,34 @@
 .coach-stage .coach-workout-exit .coach-btn { min-height: 40px; padding: 6px 10px; font-size: .9rem; font-weight: 500; color: var(--mv-ink-2); background: transparent; border: 0; }
 .coach-stage .coach-workout-exit .coach-btn:last-child { color: var(--mv-danger); }
 
+/* Espelho de academia (issue #42): câmera contando */
+.coach-stage.is-mirror .coach-stage-instruction { -webkit-line-clamp: 1; font-size: .9rem; }
+.coach-stage.is-mirror .coach-stage-name { font-size: clamp(1.25rem, 4.2vw, 1.9rem); }
+.coach-stage.is-mirror .coach-stage-bottom { gap: 8px; }
+.coach-stage-readout.is-mirror { align-items: flex-end; gap: 12px 18px; }
+.coach-mirror-hero { display: grid; justify-items: start; gap: 2px; background: none; border: 0; padding: 0; color: var(--mv-ink); text-align: left; cursor: pointer; }
+.coach-mirror-big { font: 700 clamp(5.5rem, 26vw, 10rem)/.88 var(--mv-display); letter-spacing: -.03em; text-shadow: 0 2px 24px #0f0d0c99; font-variant-numeric: tabular-nums; }
+.coach-mirror-hero small { font: 600 .8rem/1 var(--mv-display); letter-spacing: .18em; text-transform: uppercase; color: var(--mv-ink-2); }
+.coach-mirror-state { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; background: #15131199; border: 1px solid #f4eee72e; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 600 .78rem/1 var(--mv-display); letter-spacing: .14em; text-transform: uppercase; color: var(--mv-ink-2); margin-bottom: 10px; }
+.coach-mirror-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--mv-ink-3); }
+.coach-mirror-state.is-running i { background: var(--mv-ok); box-shadow: 0 0 10px var(--mv-ok); }
+.coach-mirror-state.is-waiting i { background: var(--mv-warn); }
+.coach-mirror-state .coach-timer { font-size: 1rem; letter-spacing: 0; text-shadow: none; color: var(--mv-ink); line-height: 1; }
+.coach-stage.is-mirror .coach-stage-reps { display: none; }
+.coach-stage.is-mirror .show-stepper .coach-stage-reps { display: grid; }
+.coach-stage.is-mirror .coach-stage-readout.is-mirror .coach-stage-count .coach-timer { font-size: clamp(5.5rem, 26vw, 10rem); }
+.coach-mirror-cue { position: absolute; left: 50%; top: calc(250px + var(--mm-safe-top)); transform: translateX(-50%); z-index: 3; min-width: 220px; max-width: min(80%, 420px); padding: 12px 18px; border-radius: 16px; background: #1e1b18e6; border: 1px solid #f3b54266; display: grid; gap: 4px; text-align: center; pointer-events: none; box-shadow: 0 12px 40px #0f0d0c99; }
+.coach-mirror-cue strong { display: flex; justify-content: center; align-items: center; gap: 8px; font: 700 .9rem/1 var(--mv-display); letter-spacing: .14em; text-transform: uppercase; color: var(--mv-warn); }
+.coach-mirror-cue strong::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mv-warn); }
+.coach-mirror-cue.is-ok { border-color: #6fd39b66; }
+.coach-mirror-cue.is-ok strong { color: var(--mv-ok); }
+.coach-mirror-cue.is-ok strong::before { background: var(--mv-ok); }
+.coach-mirror-cue span { color: var(--mv-ink); font-size: .95rem; line-height: 1.3; }
+
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
     .coach-stage { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
+    .coach-mirror-cue { left: calc((100% - 400px) / 2); top: calc(190px + var(--mm-safe-top)); }
+    .coach-stage.is-mirror .coach-stage-readout.is-mirror { flex-direction: column; align-items: flex-start; }
     .coach-stage-media { position: relative; grid-column: 1; }
     .coach-stage-shade.is-bottom { display: none; }
     .coach-stage-shade.is-top { width: auto; right: 400px; height: 120px; }
@@ -496,7 +522,9 @@
 }
 .coach-countdown.is-go { color: var(--mv-ember); font-size: clamp(5rem, 30vmin, 14rem); }
 /* Aguardando o enquadramento (issue #31): aviso discreto no alto, sem cobrir o vídeo nem as dicas. */
-.coach-countdown.is-wait { place-items: start center; padding: calc(166px + var(--mm-safe-top, 0px)) 27% 0; font-size: clamp(1.1rem, 4vmin, 1.8rem); line-height: 1.15; letter-spacing: .02em; background: none; text-align: center; }
+.coach-countdown.is-wait { place-items: start center; padding: calc(214px + var(--mm-safe-top, 0px)) 18% 0; font-size: clamp(1.1rem, 4vmin, 1.6rem); line-height: 1.15; letter-spacing: .02em; background: none; text-align: center; }
+/* No palco com câmera o aviso é desenhado dentro do quadro pela CameraView (issue #42); o elemento fica só para leitores de tela. */
+.coach-stage .coach-countdown.is-wait { opacity: 0; }
 .coach-workout-timing { position: relative; }
 .coach-workout-timing .coach-countdown { border-radius: var(--mv-r-m); font-size: 5rem; background: #1e1b18e6; }
 .coach-workout-timing .coach-countdown.is-go { font-size: 4rem; }
