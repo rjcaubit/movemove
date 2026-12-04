@@ -13,10 +13,10 @@ import { NEXT_TARGET, PAUSE_TARGET } from './hand-dwell.ts';
 import { PERSONAL_LABEL, PersonalSpeaker, personalVoice, setPersonalVoice, type PersonalVoice } from './personal.ts';
 import { PERSONAL, PERSONAL_FRAMING, exerciseLine, postureLine } from './personal-lines.ts';
 import { avatar } from './avatar.ts';
-import { relations, breathing, availablePresets, progressionLinks } from './school.ts';
+import { relations, breathing, availablePresets, presetsFor, PRESET_LEVELS, progressionLinks } from './school.ts';
 import { dayKey, fmtClock } from '../services/format.ts';
 import { addHistory, listHistory, clearCoachHistory } from '../services/history.ts';
-import { GOALS, LEVELS, DEFAULT_PROFILE, MAX_SERIES, EFFORT_CUE, generatePlan, duration, setSeries, localDate, reschedule, advice, isLowImpact, validRoutine, validPlan, eligible, type Profile, type Routine, type Day, type Result } from './model.ts';
+import { GOALS, LEVELS, DEFAULT_PROFILE, MAX_SERIES, EFFORT_CUE, generatePlan, duration, setSeries, localDate, reschedule, advice, isLowImpact, validRoutine, validPlan, eligible, trainWindow, type Profile, type Routine, type Day, type Result } from './model.ts';
 import { countBeep, goBeep, doneBeep } from './beeps.ts';
 import { loadCoach, saveCoach, finishCoach, exportCoach, importCoach, activatePlan, applyProposals } from './store.ts';
 const button = (label: string, fn: () => void, primary = false) => h('button', { class: `btn ${primary ? 'btn-primary' : 'btn-secondary'} coach-btn`, on: { click: fn } }, label);
@@ -52,13 +52,20 @@ export function coachHome(root: HTMLElement): void {
     const total = plan?.days.filter(day => day.routine).length ?? 0;
     const date = localDate(today).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     p.firstElementChild?.append(h('time', { dateTime: today, class: 'coach-heading-date' }, date));
-    const goToday = current?.status === 'planned' && !paused ? () => navigate('/coach/dia/' + current.id) : null;
+    // Treinar fora do dia (issue #37): sem treino hoje, a casa oferece o atrasado mais antigo ou o próximo para adiantar.
+    const late = plan?.days.find(day => trainWindow(plan, day, today) === 'late');
+    const early = plan?.days.find(day => trainWindow(plan, day, today) === 'early');
+    const goToday = paused ? null
+        : current?.status === 'planned' ? () => navigate('/coach/dia/' + current.id)
+        : late ? () => navigate('/coach/dia/' + late.id)
+        : early ? () => navigate('/coach/dia/' + early.id) : null;
+    const goLabel = current?.status === 'planned' ? 'Abrir treino de hoje' : late ? 'Fazer treino atrasado' : early ? 'Adiantar próximo treino' : 'Meu calendário';
     const hero = h('section', { class: 'coach-hero' },
         h('div', { class: 'coach-hero-content' },
             h('h2', null, plan ? GOALS[plan.profile.goal] : 'Treine no seu ritmo.'),
             text(plan ? 'Seu ciclo de 30 dias' : 'Monte um plano de 30 dias para o seu objetivo, nível e tempo disponível.'),
             h('div', { class: 'coach-hero-actions' },
-                plan ? button(goToday ? 'Abrir treino de hoje' : 'Meu calendário', goToday ?? (() => navigate('/coach/plano')), true)
+                plan ? button(goToday ? goLabel : 'Meu calendário', goToday ?? (() => navigate('/coach/plano')), true)
                     : button('Criar meu plano', () => navigate('/coach/perfil'), true),
                 h('a', { class: 'coach-hero-link', href: '#/coach/rotinas' }, 'Ver rotinas'))));
 
@@ -133,7 +140,9 @@ export function planScreen(root: HTMLElement): void {
         return;
     }
     const today = dayKey(Date.now());
-    p.append(meta(GOALS[plan.profile.goal], LEVELS[plan.profile.level], '30 dias'), h('div', { class: 'coach-calendar' }, ...['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(label => h('span', { class: 'coach-weekday' }, label)), ...plan.days.map((d, i) => h('button', { class: `coach-day ${d.status === 'rest' ? 'recovery' : d.status} ${d.date === today ? 'today' : ''}`, style: i === 0 ? 'grid-column-start:' + (localDate(d.date).getDay() + 1) : undefined, 'aria-label': `${dateLabel(d.date)} ${d.status === 'rest' ? 'descanso' : d.status === 'completed' ? 'concluído' : d.status === 'partial' ? 'parcial' : 'treino'}`, on: { click: () => navigate(`/coach/dia/${d.id}`) } }, h('strong', null, localDate(d.date).getDate()), h('span', null, d.status === 'rest' ? 'pausa' : d.status === 'completed' ? 'feito' : d.status === 'partial' ? 'parcial' : 'treino')))), button('Criar novo ciclo', () => navigate('/coach/perfil')), button(data.paused?'Retomar plano':'Pausar plano',()=>{if(data.paused&&plan.days.some(d=>d.result?.pain)){alert('Há relato de dor neste ciclo. Procure orientação antes de iniciar um novo plano.');return;}saveCoach({...data,paused:!data.paused});navigate('/coach/plano');}), ...((data.proposals??[]).length?[h('div',{class:'card coach-stack'},h('strong',null,'Proposta de adaptação'),...data.proposals!.map(x=>text(`${dateLabel(plan.days.find(d=>d.id===x.dayId)?.date??plan.profile.start)}: ${x.reason} (${minutes(x.routine)})`)),button('Aplicar ajustes',()=>{if(applyProposals())navigate('/coach/plano');else alert('Não foi possível aplicar com segurança.');},true),button('Recusar ajustes',()=>{saveCoach({...data,proposals:[]});navigate('/coach/plano');}))]:[]));
+    p.append(meta(GOALS[plan.profile.goal], LEVELS[plan.profile.level], '30 dias'), h('div', { class: 'coach-calendar' }, ...['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(label => h('span', { class: 'coach-weekday' }, label)), ...plan.days.map((d, i) => { const late = d.status === 'planned' && d.date < today; const name = d.status === 'rest' ? 'pausa' : d.status === 'completed' ? 'feito' : d.status === 'partial' ? 'parcial' : late ? 'atrasado' : 'treino';
+        // Calendário com pontos (issue #37): o estado vira um ponto colorido; o nome só no dia de hoje e para leitores de tela.
+        return h('button', { class: `coach-day ${d.status === 'rest' ? 'recovery' : d.status}${late ? ' late' : ''}${d.date === today ? ' today' : ''}`, style: i === 0 ? 'grid-column-start:' + (localDate(d.date).getDay() + 1) : undefined, 'aria-label': `${dateLabel(d.date)} ${d.status === 'rest' ? 'descanso' : d.status === 'completed' ? 'concluído' : d.status === 'partial' ? 'parcial' : late ? 'treino atrasado' : 'treino'}`, on: { click: () => navigate(`/coach/dia/${d.id}`) } }, h('strong', null, localDate(d.date).getDate()), d.date === today ? h('span', null, name) : h('i', { class: 'coach-day-dot', 'aria-hidden': 'true' })); })), button('Criar novo ciclo', () => navigate('/coach/perfil')), button(data.paused?'Retomar plano':'Pausar plano',()=>{if(data.paused&&plan.days.some(d=>d.result?.pain)){alert('Há relato de dor neste ciclo. Procure orientação antes de iniciar um novo plano.');return;}saveCoach({...data,paused:!data.paused});navigate('/coach/plano');}), ...((data.proposals??[]).length?[h('div',{class:'card coach-stack'},h('strong',null,'Proposta de adaptação'),...data.proposals!.map(x=>text(`${dateLabel(plan.days.find(d=>d.id===x.dayId)?.date??plan.profile.start)}: ${x.reason} (${minutes(x.routine)})`)),button('Aplicar ajustes',()=>{if(applyProposals())navigate('/coach/plano');else alert('Não foi possível aplicar com segurança.');},true),button('Recusar ajustes',()=>{saveCoach({...data,proposals:[]});navigate('/coach/plano');}))]:[]));
 }
 function routineRows(routine: Routine, result?: Result, names?: Record<string, string>): HTMLElement {
     return h('ol', { class: 'coach-day-exercises', 'aria-label': 'Sequência de exercícios' },
@@ -169,17 +178,24 @@ export function dayScreen(root: HTMLElement, params: Record<string, string>): vo
     const today = dayKey(Date.now());
     const paused = data.paused || data.plan?.days.some(item => item.result?.pain);
     const upcoming = day.date > today;
-    const canStart = day.status === 'planned' && !paused && !upcoming;
+    // Treinar fora do dia (issue #37): atrasado ou adiantado, além do dia certo.
+    const window = data.plan ? trainWindow(data.plan, day, today) : null;
+    const canStart = !!window && !paused;
     // A câmera vale para a sessão se ao menos um bloco tem detector; os demais seguem manuais dentro do mesmo treino.
     const cameraBlocks = routine.sets.filter(set => cameraReady(set.exerciseId)).length;
     const cameraAvailable = cameraBlocks > 0;
-    const stateLabel = day.status === 'completed' ? 'Concluído' : day.status === 'partial' ? 'Parcial' : paused ? 'Pausado' : upcoming ? 'Agendado' : 'Disponível';
+    const stateLabel = day.status === 'completed' ? 'Concluído' : day.status === 'partial' ? 'Parcial' : paused ? 'Pausado' : window === 'late' ? 'Atrasado' : window === 'early' ? 'Pode adiantar' : upcoming ? 'Agendado' : 'Disponível';
+    const weekday = localDate(day.date).toLocaleDateString('pt-BR', { weekday: 'long' });
+    const windowNote = !paused && window === 'late' ? `Era para ${weekday} e ficou pendente: pode fazer agora, e o resultado fica registrado nesse dia.`
+        : !paused && window === 'early' ? `Próximo treino do ciclo, marcado para ${weekday}: pode adiantar para hoje.`
+        : !paused && upcoming && day.status === 'planned' ? 'Ainda tem treino pendente antes deste; termine-o para adiantar.' : null;
     const hero = h('section', { class: 'coach-day-overview' },
         h('time', { dateTime: day.date }, dateLabel(day.date)),
         h('div', { class: 'coach-day-overview-metrics' },
             h('div', null, coachIcon('clock'), h('strong', null, Math.ceil(duration(routine) / 60) + ' min')),
             h('div', null, coachIcon('library'), h('strong', null, routine.sets.length + ' blocos')),
-            h('span', { class: 'coach-day-state' }, stateLabel)));
+            h('span', { class: 'coach-day-state' + (window === 'late' ? ' is-late' : '') }, stateLabel)),
+        windowNote ? h('p', { class: 'coach-day-window' }, windowNote) : null);
     p.append(hero);
 
     if (canStart) {
@@ -395,13 +411,23 @@ let startWithCamera=false;
 export function routineScreen(root: HTMLElement): void {
     const p = page(root, 'Rotinas');
     const data = loadCoach();
-    const presetCards = availablePresets().map(routine => h('article', { class: 'card coach-routine-card' },
-        h('span', { class: 'coach-tile-icon is-lilac' }, coachIcon('routines')),
-        h('h3', null, routine.title), meta(blocks(routine), minutes(routine)), button('Copiar para minhas rotinas', () => {
-            const current = loadCoach();
-            void saveCoach({ ...current, routines: [...current.routines, { ...routine, id: crypto.randomUUID() }] });
-            navigate('/coach/rotinas');
-        })));
+    // Modelos por nível (issue #38): "Treinar agora" abre o treino avulso direto; copiar é opcional.
+    const presetCard = (preset: ReturnType<typeof availablePresets>[number]) => {
+        const { level: _level, ...routine } = preset;
+        return h('article', { class: 'card coach-routine-card' },
+            h('span', { class: 'coach-tile-icon is-lilac' }, coachIcon('routines')),
+            h('h3', null, routine.title), meta(blocks(routine), minutes(routine)),
+            button('Treinar agora', () => startFreeWorkout({ ...routine, id: crypto.randomUUID() }, 'routine'), true),
+            button('Copiar para minhas rotinas', () => {
+                const current = loadCoach();
+                void saveCoach({ ...current, routines: [...current.routines, { ...routine, id: crypto.randomUUID() }] });
+                navigate('/coach/rotinas');
+            }));
+    };
+    const myLevel = data.plan?.profile.level;
+    const presetSections = PRESET_LEVELS.map(level => h('section', { class: 'coach-discover' },
+        h('h2', { class: 'h2' }, 'Modelos · ' + LEVELS[level] + (level === myLevel ? ' (seu nível)' : '')),
+        h('div', { class: 'coach-routines-grid' }, ...presetsFor(level).map(presetCard))));
     const savedCards = data.routines.map(routine => h('article', { class: 'card coach-routine-card' },
         h('h3', null, routine.title), meta(blocks(routine), minutes(routine)),
         button('Treinar', () => startFreeWorkout(routine, 'routine'), true),
@@ -422,9 +448,9 @@ export function routineScreen(root: HTMLElement): void {
     p.append(h('section', { class: 'coach-discover' }, h('h2', { class: 'h2' }, 'Minhas rotinas'),
         savedCards.length ? h('div', { class: 'coach-routines-grid' }, ...savedCards) :
             h('div', { class: 'card' }, text('Suas rotinas aparecem aqui quando você cria uma ou copia um modelo.'))),
-        h('section', { class: 'coach-discover' }, h('h2', { class: 'h2' }, 'Grupos de treino para iniciantes'),
-            text('Rotinas de força, core, cardio e mobilidade com demonstrações do MoveMove Coach.'),
-            h('div', { class: 'coach-routines-grid' }, ...presetCards)));
+        h('section', { class: 'coach-discover' }, h('h2', { class: 'h2' }, 'Modelos prontos'),
+            text('Força, core, cardio e mobilidade em quatro níveis, com a mesma prescrição do plano. Toque em "Treinar agora" ou copie para ajustar.')),
+        ...presetSections);
 }
 export function editorScreen(root: HTMLElement, params: Record<string, string>): void {
     const p = page(root, 'Editar rotina', '/coach/rotinas');
@@ -461,7 +487,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     manualDraft = null;
     const r = d?.routine ?? free?.routine;
     const p = page(root, 'Treino guiado', d ? `/coach/dia/${d.id}` : '/coach/rotinas');
-    if (!r || (d && (d.status !== 'planned' || d.date > dayKey(Date.now()) || (data.paused||data.plan?.days.some(x => x.result?.pain))))) {
+    if (!r || (d && (!data.plan || !trainWindow(data.plan, d, dayKey(Date.now())) || (data.paused||data.plan.days.some(x => x.result?.pain))))) {
         p.append(text('Sessão indisponível.'));
         return () => { };
     }

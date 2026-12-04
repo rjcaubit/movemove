@@ -157,6 +157,20 @@ export const EFFORT_CUE = 'Pare 1 ou 2 repetições antes do limite.';
 export const isLowImpact = (id: string) => !HIGH_IMPACT.has(id) && !getExercise(id)?.salto;
 export function localDate(s: string): Date { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); }
 export function validDate(s: unknown): s is string { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && dayKey(localDate(s).getTime()) === s; }
+/**
+ * Treinar fora do dia (issue #37). 'today': o treino de hoje; 'late': um treino planejado que passou sem
+ * resultado (pode ser feito hoje); 'early': o próximo treino planejado, quando não há nenhum pendente até hoje
+ * (pode ser adiantado). O resultado fica sempre no dia planejado. null: não dá para treinar este dia agora.
+ */
+export type TrainWindow = 'today' | 'late' | 'early';
+export function trainWindow(plan: Plan, day: Day, today: string): TrainWindow | null {
+    if (day.status !== 'planned' || !day.routine) return null;
+    if (day.date === today) return 'today';
+    if (day.date < today) return 'late';
+    if (plan.days.some(d => d.status === 'planned' && d.routine && d.date <= today)) return null;
+    const next = plan.days.find(d => d.status === 'planned' && d.routine && d.date > today);
+    return next?.id === day.id ? 'early' : null;
+}
 export function offsetDate(s: string, offset: number): string { const d = localDate(s); d.setDate(d.getDate() + offset); return dayKey(d.getTime()); }
 export function validProfile(x: unknown, allowRetired = false): x is Profile {
     const p = x as Profile;
