@@ -21,6 +21,19 @@ const MIN_VISIBILITY = .5;
 
 export interface DwellState { inside: boolean; progress: number; fired: boolean }
 
+/** Margem até a borda da imagem, em fração da largura. */
+const EDGE = .03;
+/**
+ * Alvo ajustado ao formato do quadro (issue #34): em retrato o raio encolhe na proporção da largura e o centro
+ * é empurrado para dentro, para o anel nunca sair cortado na borda do celular. Desenho e detecção usam o mesmo.
+ */
+export function placeTarget(target: DwellTarget, aspect: number): DwellTarget {
+    const r = target.r * Math.min(1, aspect);
+    const rw = r / aspect;
+    const u = Math.min(1 - rw - EDGE, Math.max(rw + EDGE, target.u));
+    return { u, v: target.v, r };
+}
+
 export class HandDwell {
     private since = 0;
     private armed = true;
@@ -33,8 +46,9 @@ export class HandDwell {
      * @param aspect largura/altura do vídeo, para a distância horizontal ficar na mesma unidade da vertical.
      */
     update(frame: PoseFrame, mirrored: boolean, aspect: number, now: number, target: DwellTarget = PAUSE_TARGET): DwellState {
-        const inside = handInside(frame, KP.LEFT_WRIST, KP.RIGHT_WRIST, KP.RIGHT_SHOULDER, mirrored, aspect, target)
-            || handInside(frame, KP.RIGHT_WRIST, KP.LEFT_WRIST, KP.LEFT_SHOULDER, mirrored, aspect, target);
+        const placed = placeTarget(target, aspect);
+        const inside = handInside(frame, KP.LEFT_WRIST, KP.RIGHT_WRIST, KP.RIGHT_SHOULDER, mirrored, aspect, placed)
+            || handInside(frame, KP.RIGHT_WRIST, KP.LEFT_WRIST, KP.LEFT_SHOULDER, mirrored, aspect, placed);
         if (!inside) {
             this.since = 0;
             if (now - this.firedAt >= COOLDOWN_MS) this.armed = true;

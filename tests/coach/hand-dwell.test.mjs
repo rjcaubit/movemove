@@ -65,3 +65,17 @@ test('os alvos de pausa e de próximo ficam em cantos opostos e não se sobrepõ
   assert.ok(new HandDwell().update(frame(0, atNext), true, ASPECT, 0, NEXT_TARGET).inside);
   assert.ok(!new HandDwell().update(frame(0, atNext), true, ASPECT, 0, PAUSE_TARGET).inside);
 });
+
+test('em retrato o anel encolhe e entra para dentro da borda; em paisagem não muda (issue #34)', async () => {
+  const { NEXT_TARGET, placeTarget } = await import('../../src/app/coach/hand-dwell.ts');
+  assert.deepEqual(placeTarget(NEXT_TARGET, 4 / 3), NEXT_TARGET);
+  const portrait = placeTarget(NEXT_TARGET, 3 / 4);
+  assert.ok(portrait.r < NEXT_TARGET.r, 'raio menor em retrato');
+  const leftEdge = portrait.u - portrait.r / (3 / 4);
+  assert.ok(leftEdge >= .03 - 1e-9, `anel dentro da imagem (borda em ${leftEdge.toFixed(3)})`);
+  const right = placeTarget(PAUSE_TARGET, 3 / 4);
+  assert.ok(right.u + right.r / (3 / 4) <= .97 + 1e-9);
+  // A detecção usa o alvo ajustado: a mão no centro original (u .14) em retrato continua dentro.
+  const dwell = new HandDwell();
+  assert.ok(dwell.update(frame(0, { right: { x: NEXT_TARGET.u, y: NEXT_TARGET.v, visibility: 1 } }), true, 3 / 4, 0, NEXT_TARGET).inside);
+});

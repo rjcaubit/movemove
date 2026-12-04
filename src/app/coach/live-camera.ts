@@ -6,7 +6,7 @@ import { detectIssueFor, type FramingIssue } from '../../pose/bodyFraming.ts';
 import { assessFrame } from './assessment.ts';
 import { formCue } from './form-cues.ts';
 import { gestureBeep, repBeep, shallowBeep } from './beeps.ts';
-import { HandDwell, type DwellTarget } from './hand-dwell.ts';
+import { HandDwell, placeTarget, type DwellTarget } from './hand-dwell.ts';
 import { loadPrefs, savePrefs } from '../services/prefs.ts';
 import { estimateEnabled } from './camera-prefs.ts';
 import { cameraName } from '../services/cameraName.ts';
@@ -81,7 +81,7 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
  /** Gesto de pausa (issue #29): roda antes das checagens de enquadramento, porque a pessoa pausada pode estar fora da posição. */
  const gestures=controls.map(control=>({control,dwell:new HandDwell(),progress:0}));let issueAt=-Infinity;
  /** Os alvos aparecem mesmo sem corpo no quadro (sem corpo não chegam quadros de pose), e o rótulo acompanha o botão. */
- const syncHotspots=()=>{view.setHotspots(gestures.flatMap(g=>{const label=g.control.label();if(!label){g.dwell.reset();g.progress=0;return[];}return[{...g.control.target,progress:g.progress,label}];}));};
+ const syncHotspots=()=>{view.setHotspots(gestures.flatMap(g=>{const label=g.control.label();if(!label){g.dwell.reset();g.progress=0;return[];}return[{...placeTarget(g.control.target,view.aspect()),progress:g.progress,label}];}));};
  const hotspotTimer=gestures.length?window.setInterval(()=>{if(!disposed)syncHotspots();},250):undefined;
  const gesture=(f:PoseFrame)=>{if(!gestures.length)return;let fired:GestureControl|null=null;for(const g of gestures){if(!g.control.label())continue;const d=g.dwell.update(f,view.isMirrored,view.aspect(),f.timestamp);g.progress=d.progress;if(d.fired&&!fired){fired=g.control;g.progress=0;}}syncHotspots();if(fired){gestureBeep();fired.toggle();}};
  /** Enquadramento (issue #31): avisa quem espera o boneco verde para começar, e quando ele se perde. */
