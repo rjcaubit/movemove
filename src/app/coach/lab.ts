@@ -154,6 +154,9 @@ export function labScreen(root: HTMLElement): () => void {
                 if (event.kind === 'rep') logEvent(`repetição ${event.count} (amplitude ${pct(event.amplitude)})`);
                 else if (event.kind === 'hold') logEvent(`sustentação ${event.seconds} s`);
                 else if (event.kind === 'ready') logEvent('câmera pronta');
+                else if (event.kind === 'failed') logEvent('câmera não abriu');
+                else if (event.kind === 'framed') logEvent('corpo enquadrado');
+                else if (event.kind === 'unframed') logEvent('enquadramento perdido');
                 else logEvent(event.text);
             });
             host.replaceChildren(camera.el, ...(pip ? [pip] : []));

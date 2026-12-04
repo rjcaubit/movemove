@@ -91,6 +91,13 @@ entram no `movemove-detectores.json` (`score`).
   (`COOLDOWN_MS`). A outra mão precisa estar abaixo do ombro, senão barra, polichinelo e sustentações
   disparariam a pausa. O gesto roda antes das checagens de enquadramento, porque quem está pausado pode estar
   fora da posição. Só o treino passa o `GestureControl`; o laboratório não tem alvo.
+- **Quiosque** (issue #31): com a câmera ligada, "Iniciar" (botão, gesto ou modo automático) espera o
+  esqueleto ficar verde: o palco mostra "Entre no quadro para começar" e a contagem 3-2-1 só começa no evento
+  `framed`; se a câmera falha (`failed`), segue como manual. Um segundo alvo, no canto superior esquerdo
+  (`NEXT_TARGET`, mão esquerda), faz "Próximo": fecha a série ou o bloco como o botão principal e, num bloco
+  por repetições sem nenhuma contada, pula o bloco. Num bloco por repetições, bater a meta pela câmera toca o
+  aviso de fim e, no modo automático, fecha a série 1,5 s depois. Com o descanso automático, a sessão inteira
+  anda sem tocar no aparelho.
 - **Rotação**: `liveCamera` escuta `(orientation: portrait)` e, 400 ms depois de a orientação mudar, reabre a
   câmera na resolução nova (480×640 ou 640×480), religa o vídeo e zera a calibração. Em retrato o quadro é mais
   alto, o que ajuda nos movimentos em pé. A reabertura e "Trocar câmera" compartilham o mesmo `reopen`, um

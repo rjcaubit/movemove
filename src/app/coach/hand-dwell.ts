@@ -12,6 +12,8 @@ export interface DwellTarget { u: number; v: number; r: number }
 
 /** Canto superior da imagem, do lado em que a mão direita aparece com a câmera espelhada. */
 export const PAUSE_TARGET: DwellTarget = { u: .86, v: .17, r: .11 };
+/** Canto oposto (mão esquerda): "Próximo" fecha a série ou o bloco (issue #31). */
+export const NEXT_TARGET: DwellTarget = { u: .14, v: .17, r: .11 };
 export const DWELL_MS = 1500;
 /** Depois de disparar, ignora o alvo por este tempo, e só volta a armar quando a mão sair. */
 export const COOLDOWN_MS = 1500;

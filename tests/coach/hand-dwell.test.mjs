@@ -55,3 +55,13 @@ test('sem espelho o x inverte, e um pulso pouco visível não conta', () => {
   assert.ok(!dwell.update(frame(0, { right: atTarget }), false, ASPECT, 0).inside);
   assert.ok(!new HandDwell().update(frame(0, { right: { ...atTarget, visibility: .2 } }), true, ASPECT, 0).inside);
 });
+
+test('os alvos de pausa e de próximo ficam em cantos opostos e não se sobrepõem (issue #31)', async () => {
+  const { NEXT_TARGET } = await import('../../src/app/coach/hand-dwell.ts');
+  assert.ok(NEXT_TARGET.u < .5 && PAUSE_TARGET.u > .5);
+  assert.ok(Math.abs(NEXT_TARGET.u - PAUSE_TARGET.u) * ASPECT > NEXT_TARGET.r + PAUSE_TARGET.r);
+  // Com a câmera espelhada o keypoint já está em coordenadas de tela: a mão no alvo da esquerda não conta para o da direita.
+  const atNext = { left: { x: NEXT_TARGET.u, y: NEXT_TARGET.v, visibility: 1 } };
+  assert.ok(new HandDwell().update(frame(0, atNext), true, ASPECT, 0, NEXT_TARGET).inside);
+  assert.ok(!new HandDwell().update(frame(0, atNext), true, ASPECT, 0, PAUSE_TARGET).inside);
+});

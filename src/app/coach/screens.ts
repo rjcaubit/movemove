@@ -9,6 +9,7 @@ import { LIBRARY_LEVELS, LIBRARY_CATEGORIES, type LibraryCategory } from './libr
 import type { LiveMetrics, LiveCameraHandle } from './live-camera.ts';
 import { GOOD_SCORE, executionText, formCue } from './form-cues.ts';
 import { estimateEnabled, setEstimateEnabled } from './camera-prefs.ts';
+import { NEXT_TARGET, PAUSE_TARGET } from './hand-dwell.ts';
 import { avatar } from './avatar.ts';
 import { relations, breathing, availablePresets, progressionLinks } from './school.ts';
 import { dayKey, fmtClock } from '../services/format.ts';
@@ -466,7 +467,9 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     const body = h('div', { class: 'coach-workout-body' });
     p.append(body);
     let cameraEnabled=startWithCamera;startWithCamera=false;let cameraMetrics:LiveMetrics|null=null;let cameraCleanup:()=>void=()=>{};let cameraToken=0;let usedCamera=false;let blockCamera=false;let cameraRepBase=0;let priorCameraReps=0;let cameraMeasuredReps=0;
-    function closeCamera(){cameraToken++;cameraCleanup();cameraCleanup=()=>{};}
+    function closeCamera(){cameraToken++;cameraCleanup();cameraCleanup=()=>{};framed=false;}
+    // Quiosque (issue #31): com a câmera, "Iniciar" espera o boneco verde (`framed`) antes da contagem; `repsReached` fecha o bloco por reps ao bater a meta.
+    let waitingFrame = false, framed = false, repsReached = false;
     let index = 0, completed = 0, reps = 0, seconds = 0, remaining = r.sets[0].seconds, running = false, rest = false, pain = false, finished = false;
     // Séries dentro do bloco: `serie` é a atual (1-based); `seriesPause` é a pausa entre séries; os acumuladores somam até o bloco fechar.
     let serie = 1, seriesPause = false, blockRepsAcc = 0, blockSecondsAcc = 0;
@@ -543,7 +546,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     let playButton: HTMLButtonElement | null = null;
     function syncPlay() {
         if (!playButton) return;
-        const counting = countingDown();
+        const counting = countingDown() || waitingFrame;
         playButton.replaceChildren(coachIcon(running || counting ? 'pause' : 'play', 20), h('span', null, counting ? 'Cancelar' : running ? 'Pausar' : 'Iniciar'));
         playButton.setAttribute('aria-pressed', String(running || counting));
     }
@@ -553,11 +556,21 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     } if (autoTimer !== undefined) { window.clearTimeout(autoTimer); autoTimer = undefined; } syncPlay(); };
     function cancelCountdown() {
         if (countdownTimer !== undefined) { window.clearInterval(countdownTimer); countdownTimer = undefined; }
+        waitingFrame = false;
         countdownEl?.remove();
         countdownEl = null;
         syncPlay();
     }
     const countingDown = () => countdownTimer !== undefined;
+    /** Espera o enquadramento: aviso no alto do palco; o evento `framed` da câmera dispara a contagem. */
+    function waitForFrame() {
+        cancelCountdown();
+        waitingFrame = true;
+        countdownEl = h('div', { class: 'coach-countdown is-wait', role: 'status', 'aria-live': 'polite' }, 'Entre no quadro para começar');
+        (stageHost ?? body).append(countdownEl);
+        syncPlay();
+    }
+    const waitingDone = () => { if (!waitingFrame) return; waitingFrame = false; countdownEl?.remove(); countdownEl = null; countdown(begin); };
     /** 3-2-1-Vai com bipes (5 segundos quando a câmera está ligada, para dar tempo de se posicionar). */
     function countdown(then: () => void) {
         cancelCountdown();
@@ -578,7 +591,8 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             syncPlay();
         }, 1000);
     }
-    function start() { if (running || remaining <= 0 || countingDown()) return; if (rest) begin(); else countdown(begin); }
+    function start() { if (running || remaining <= 0 || countingDown() || waitingFrame) return; if (rest) begin(); else if (cameraEnabled && cameraAvailable && !framed) waitForFrame(); else countdown(begin); }
+    let cameraAvailable = false;
     function begin() { if (running || remaining <= 0)
         return; running = true;syncPlay();if (rest) speak('Descanse.'); tickAt = performance.now(); timer = window.setInterval(() => { const now = performance.now(); if (now - tickAt >= 1000) {
         const step = Math.min(remaining, Math.floor((now - tickAt) / 1000));
@@ -757,12 +771,25 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                             pendingReps = next;
                             persist();
                         }
+                        // Meta batida pela câmera (issue #31): avisa e, no automático, fecha a série sozinho.
+                        const target = r!.sets[index].reps;
+                        if (running && target && next >= target && !repsReached) {
+                            repsReached = true; doneBeep(); speak('Meta atingida.');
+                            if (auto) { stop(); autoTimer = window.setTimeout(() => { autoTimer = undefined; advance(true); }, 1500); }
+                        }
                     }
-                }, 'contain', undefined, { // Quadro inteiro sempre (issue #25): nada do que a câmera vê fica cortado, e o enquadramento exigido é o do quadro todo.
-                    // Gesto da mão (issue #29): o alvo no vídeo faz o mesmo que o botão Iniciar/Pausar/Cancelar.
-                    label: () => rest ? null : countingDown() ? 'Cancelar' : running ? 'Pausar' : remaining > 0 ? 'Iniciar' : null,
-                    toggle: () => { if (countingDown()) cancelCountdown(); else if (running) stop(); else start(); },
-                });
+                }, 'contain', event => { // Quadro inteiro sempre (issue #25): nada do que a câmera vê fica cortado, e o enquadramento exigido é o do quadro todo.
+                    if (token !== cameraToken) return;
+                    if (event.kind === 'framed') { framed = true; waitingDone(); }
+                    else if (event.kind === 'unframed') framed = false;
+                    else if (event.kind === 'failed') waitingDone(); // Sem câmera, o treino segue como manual.
+                }, [
+                    // Gestos da mão (issues #29 e #31): os alvos no vídeo fazem o mesmo que os botões Iniciar/Pausar/Cancelar e Série feita/Confirmar.
+                    { target: PAUSE_TARGET, label: () => rest ? null : countingDown() || waitingFrame ? 'Cancelar' : running ? 'Pausar' : remaining > 0 ? 'Iniciar' : null,
+                        toggle: () => { if (countingDown() || waitingFrame) cancelCountdown(); else if (running) stop(); else start(); } },
+                    { target: NEXT_TARGET, label: () => rest ? null : 'Próximo',
+                        toggle: () => advance(!(exercise.tipo === 'reps' && !(actual.valueAsNumber >= 1))) },
+                ]);
                 cameraCleanup = camera.destroy;
                 handle = camera;
                 if (swap) void camera.cameraCount().then(total => { if (token === cameraToken) swap.hidden = total < 2; });
@@ -850,6 +877,8 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         });
         const camera = rest ? null : workoutCamera(exercise);
         const showCamera = !!camera && camera.available && cameraEnabled;
+        cameraAvailable = !!camera && camera.available;
+        repsReached = false;
         const cleanups: Array<() => void> = [];
         cleanup = () => { for (const fn of cleanups) fn(); };
         const exit = h('div', { class: 'coach-workout-exit' },

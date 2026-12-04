@@ -54,7 +54,7 @@ export class CameraView {
   private fitMode: FitMode = 'auto';
   private appliedFit: 'cover' | 'contain' | null = null;
   private mirrored = true;
-  private hotspot: Hotspot | null = null;
+  private hotspots: Hotspot[] = [];
   private lastResumeAt = 0;
 
   constructor(className = '') {
@@ -93,7 +93,7 @@ export class CameraView {
   get isMirrored(): boolean { return this.mirrored; }
   /** Largura/altura do vídeo (4:3 enquanto não há metadados). */
   aspect(): number { return this.video.videoWidth && this.video.videoHeight ? this.video.videoWidth / this.video.videoHeight : 4 / 3; }
-  setHotspot(spot: Hotspot | null): void { this.hotspot = spot; }
+  setHotspots(spots: Hotspot[]): void { this.hotspots = spots; }
 
   /** Ajuste efetivo agora (resolve o 'auto' pelo formato do vídeo × caixa). */
   effectiveFit(): 'cover' | 'contain' {
@@ -159,7 +159,7 @@ export class CameraView {
     const dh = vh * scale;
     const ox = (cw - dw) / 2;
     const oy = (ch - dh) / 2;
-    if (this.hotspot) this.drawHotspot(ctx, this.hotspot, ox, oy, dw, dh, Math.max(2.5, Math.min(cw, ch) / 95));
+    for (const spot of this.hotspots) this.drawHotspot(ctx, spot, ox, oy, dw, dh, Math.max(2.5, Math.min(cw, ch) / 95));
     const f = this.frame;
     if (!f || this.style.visible === false) return;
     const P = (k: Keypoint): [number, number] => [ox + (this.mirrored ? k.x : 1 - k.x) * dw, oy + k.y * dh];
