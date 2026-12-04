@@ -411,6 +411,7 @@
     .coach-stage-shade.is-bottom { display: none; }
     .coach-stage-shade.is-top { width: auto; right: 400px; height: 120px; }
     .coach-stage-top { right: auto; width: calc(100% - 400px); }
+    .coach-stage .coach-countdown { right: 400px; } /* contagem e aviso de enquadramento só sobre o vídeo, não sobre o painel */
     .coach-stage-bottom { position: relative; grid-column: 2; align-content: center; padding: 28px 28px calc(28px + var(--mm-safe-bottom)); background: var(--mv-surface); border-left: 1px solid var(--mv-line); gap: 18px; }
     .coach-stage-readout { flex-direction: column; align-items: flex-start; }
     .coach-stage-count .coach-timer { font-size: 7.5rem; text-shadow: none; }
