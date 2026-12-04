@@ -21,7 +21,17 @@ faltar algo nativo.
 | Depende de | Chrome (ou navegador compatível) instalado | Nada além do Android |
 | Referência interna | — | Capikid App (`@capacitor/*` 8, pasta `android/`, `build-release.sh`) |
 
-## Etapa 1: TWA com Bubblewrap
+## Etapa 1: TWA
+
+### Caminho rápido: PWABuilder (sem instalar nada)
+
+O [PWABuilder](https://www.pwabuilder.com) (Microsoft, gratuito) lê o manifesto e o service worker a partir da
+URL `https://move.mundocapi.com/app/`, aponta o que falta e gera o pacote Android: `.aab` para a loja, `.apk`
+para teste, keystore e `assetlinks.json`. Baixar o zip, guardar o keystore e as senhas como descrito abaixo e
+seguir em "Digital Asset Links". Serviços como Lovable e Vercel não empacotam app; Median.co (pago) envolve o
+site numa WebView com plugins nativos, alternativa à etapa 2 sem manter projeto Android.
+
+### Caminho local: Bubblewrap
 
 Pré-requisitos: Node, e o Bubblewrap baixa JDK 17 e Android SDK na primeira execução (pergunta antes).
 
