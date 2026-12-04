@@ -469,9 +469,21 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     const body = h('div', { class: 'coach-workout-body' });
     p.append(body);
     let cameraEnabled=startWithCamera;startWithCamera=false;let cameraMetrics:LiveMetrics|null=null;let cameraCleanup:()=>void=()=>{};let cameraToken=0;let usedCamera=false;let blockCamera=false;let cameraRepBase=0;let priorCameraReps=0;let cameraMeasuredReps=0;
-    function closeCamera(){cameraToken++;cameraCleanup();cameraCleanup=()=>{};framed=false;}
+    function closeCamera(){cameraToken++;cameraCleanup();cameraCleanup=()=>{};framed=false;liveHandle=null;loseHold();}
     // Quiosque (issue #31): com a câmera, "Iniciar" espera o boneco verde (`framed`) antes da contagem; `repsReached` fecha o bloco por reps ao bater a meta.
     let waitingFrame = false, framed = false, repsReached = false, lastCueAt = -Infinity, announced = '';
+    // Enquadramento guiado (issue #35): silhueta no vídeo e 3 s de boneco verde seguidos antes da contagem.
+    let liveHandle: LiveCameraHandle | null = null, holdTimer: number | undefined;
+    const FRAME_HOLD_S = 3;
+    function clearHold() { if (holdTimer !== undefined) { window.clearInterval(holdTimer); holdTimer = undefined; } }
+    function holdForStart() {
+        if (!waitingFrame || holdTimer !== undefined) return;
+        let left = FRAME_HOLD_S;
+        const show = () => { if (countdownEl) countdownEl.textContent = `Segure a posição · ${left}`; };
+        show(); personal.say(PERSONAL.calibrating, true);
+        holdTimer = window.setInterval(() => { left--; if (left <= 0) { clearHold(); waitingDone(); } else show(); }, 1000);
+    }
+    function loseHold() { if (holdTimer === undefined) return; clearHold(); if (countdownEl && waitingFrame) countdownEl.textContent = 'Entre no quadro para começar'; }
     let index = 0, completed = 0, reps = 0, seconds = 0, remaining = r.sets[0].seconds, running = false, rest = false, pain = false, finished = false;
     // Séries dentro do bloco: `serie` é a atual (1-based); `seriesPause` é a pausa entre séries; os acumuladores somam até o bloco fechar.
     let serie = 1, seriesPause = false, blockRepsAcc = 0, blockSecondsAcc = 0;
@@ -484,6 +496,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     const voice = h('input', { type: 'checkbox', 'aria-label': 'Orientação por voz', checked: pref(voiceKey) !== 'off', on: { change: () => setPref(voiceKey, voice.checked ? 'on' : 'off') } });
     // Modo automático: contagem 3-2-1-Vai, cronômetro sozinho e descanso que avança sozinho. Ligado por padrão.
     let auto = pref(autoKey) !== 'off';
+    let menuOpen = false; // menu de ajustes do palco (issue #34)
     let autoReady = true;
     let autoTimer: number | undefined;
     let countdownTimer: number | undefined;
@@ -566,6 +579,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     function cancelCountdown() {
         if (countdownTimer !== undefined) { window.clearInterval(countdownTimer); countdownTimer = undefined; }
         waitingFrame = false;
+        clearHold(); liveHandle?.setGuide(false);
         countdownEl?.remove();
         countdownEl = null;
         syncPlay();
@@ -577,10 +591,11 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         waitingFrame = true;
         countdownEl = h('div', { class: 'coach-countdown is-wait', role: 'status', 'aria-live': 'polite' }, 'Entre no quadro para começar');
         (stageHost ?? body).append(countdownEl);
+        liveHandle?.setGuide(true);
         personal.say(PERSONAL.enterFrame);
         syncPlay();
     }
-    const waitingDone = () => { if (!waitingFrame) return; waitingFrame = false; countdownEl?.remove(); countdownEl = null; countdown(begin); };
+    const waitingDone = () => { if (!waitingFrame) return; waitingFrame = false; clearHold(); liveHandle?.setGuide(false); countdownEl?.remove(); countdownEl = null; countdown(begin); };
     /** 3-2-1-Vai com bipes (5 segundos quando a câmera está ligada, para dar tempo de se posicionar). */
     function countdown(then: () => void) {
         cancelCountdown();
@@ -806,21 +821,23 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                     }
                 }, 'contain', event => { // Quadro inteiro sempre (issue #25): nada do que a câmera vê fica cortado, e o enquadramento exigido é o do quadro todo.
                     if (token !== cameraToken) return;
-                    if (event.kind === 'framed') { framed = true; waitingDone(); }
-                    else if (event.kind === 'unframed') framed = false;
+                    if (event.kind === 'framed') { framed = true; holdForStart(); }
+                    else if (event.kind === 'unframed') { framed = false; loseHold(); }
                     else if (event.kind === 'failed') waitingDone(); // Sem câmera, o treino segue como manual.
                     // Personal (issue #33): orienta o enquadramento enquanto espera e corrige a repetição rasa durante o bloco (no máximo a cada 4 s).
                     else if (event.kind === 'issue') { if (!running && event.issue) personal.say(PERSONAL_FRAMING[event.issue]); }
                     else if (event.kind === 'shallow') { const now = performance.now(); if (running && now - lastCueAt >= 4000) { lastCueAt = now; personal.say(event.cue); } }
                 }, [
-                    // Gestos da mão (issues #29 e #31): os alvos no vídeo fazem o mesmo que os botões Iniciar/Pausar/Cancelar e Série feita/Confirmar.
-                    { target: PAUSE_TARGET, label: () => rest ? null : countingDown() || waitingFrame ? 'Cancelar' : running ? 'Pausar' : remaining > 0 ? 'Iniciar' : null,
+                    // Gestos da mão (issues #29, #31 e #36): os alvos no vídeo fazem o mesmo que os botões Iniciar/Pausar e Série feita/Confirmar; no descanso, pausam o relógio ou pulam a espera.
+                    { target: PAUSE_TARGET, label: () => rest ? (running ? 'Pausar' : remaining > 0 ? 'Retomar' : null) : running || countingDown() || waitingFrame ? 'Pausar' : remaining > 0 ? 'Iniciar' : null,
                         toggle: () => { if (countingDown() || waitingFrame) cancelCountdown(); else if (running) pause(); else start(); } },
-                    { target: NEXT_TARGET, label: () => rest ? null : 'Próximo',
-                        toggle: () => advance(!(exercise.tipo === 'reps' && !(actual.valueAsNumber >= 1))) },
+                    { target: NEXT_TARGET, label: () => rest ? 'Pular' : 'Próximo',
+                        toggle: () => advance(rest || !(exercise.tipo === 'reps' && !(actual.valueAsNumber >= 1))) },
                 ]);
                 cameraCleanup = camera.destroy;
                 handle = camera;
+                liveHandle = camera;
+                if (waitingFrame) camera.setGuide(true);
                 if (swap) void camera.cameraCount().then(total => { if (token === cameraToken) swap.hidden = total < 2; });
                 host.replaceChildren(camera.el);
             } catch {
@@ -913,8 +930,11 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             const value = actual.valueAsNumber;
             if (Number.isInteger(value) && value >= 0 && value <= 1000) { pendingReps = value; persist(); }
         });
-        const camera = rest ? null : workoutCamera(exercise);
+        // Descanso com câmera (issue #36): a câmera fica aberta já no exercício que vem, com os gestos de Pausar e Pular.
+        const restExercise = rest ? (seriesPause ? exercise : upcoming ? getExercise(upcoming.exerciseId) ?? null : null) : null;
+        const camera = rest ? (restExercise && cameraEnabled ? workoutCamera(restExercise) : null) : workoutCamera(exercise);
         const showCamera = !!camera && camera.available && cameraEnabled;
+        const restFigure = restExercise?.poseKeyframes ? avatar(restExercise, showCamera ? 150 : 220, true) : null;
         cameraAvailable = !!camera && camera.available;
         repsReached = false;
         const cleanups: Array<() => void> = [];
@@ -930,7 +950,16 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         if (mode === 'stage') {
             const media = h('div', { class: 'coach-stage-media' });
             if (rest) {
-                media.append(h('div', { class: 'coach-stage-rest' }, h('span', null, seriesPause ? 'A seguir, ' + seriesText!.toLocaleLowerCase('pt-BR') : 'A seguir'), h('strong', null, nextName ?? 'Fim da sessão')));
+                if (restFigure) cleanups.push(restFigure.destroy);
+                const restBlock = h('div', { class: 'coach-stage-rest' + (showCamera ? ' is-overlay' : '') },
+                    h('span', null, seriesPause ? 'A seguir, ' + seriesText!.toLocaleLowerCase('pt-BR') : 'A seguir'), h('strong', null, nextName ?? 'Fim da sessão'));
+                if (showCamera) {
+                    media.append(camera!.host, restBlock);
+                    if (restFigure) media.append(h('div', { class: 'coach-stage-pip is-rest', 'aria-hidden': 'true' }, restFigure.el));
+                } else {
+                    if (restFigure) restBlock.prepend(restFigure.el);
+                    media.append(restBlock);
+                }
             } else if (showCamera) {
                 media.append(camera!.host);
                 if (exercise.poseKeyframes) {
@@ -945,10 +974,18 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             } else {
                 media.append(h('p', null, exercise.instrucao));
             }
+            // Barra enxuta (issue #34): só o que se usa com a mão no meio do treino; voz, automático e layout ficam no menu de ajustes.
+            const menuPanel = h('div', { class: 'coach-stage-menu-panel', role: 'group', 'aria-label': 'Ajustes do treino', hidden: !menuOpen },
+                h('div', { class: 'coach-stage-menu-row' }, voiceControl),
+                h('div', { class: 'coach-stage-menu-row' }, autoToggle(), h('span', null, auto ? 'Automático ligado' : 'Automático desligado')),
+                h('div', { class: 'coach-stage-menu-row' }, layoutToggle(), h('span', null, 'Ver em cards')));
+            menuPanel.hidden = !menuOpen;
+            const menuButton = iconButton('settings', 'Ajustes do treino', () => { menuOpen = !menuOpen; menuPanel.hidden = !menuOpen; menuButton.setAttribute('aria-expanded', String(menuOpen)); menuButton.setAttribute('aria-pressed', String(menuOpen)); }, menuOpen);
+            menuButton.setAttribute('aria-expanded', String(menuOpen));
             const top = h('header', { class: 'coach-stage-top' },
                 iconButton('close', 'Encerrar treino', summary),
                 h('div', { class: 'coach-stage-progress' }, h('span', null, progressText), progress),
-                h('div', { class: 'coach-stage-tools' }, voiceControl, autoToggle(), camera?.toggle, camera?.swap, fullscreenToggle(), layoutToggle()));
+                h('div', { class: 'coach-stage-tools' }, camera?.toggle, camera?.swap, fullscreenToggle(), menuButton), menuPanel);
             const bottom = h('footer', { class: 'coach-stage-bottom' },
                 h('h2', { class: 'coach-stage-name' }, rest ? (seriesPause ? 'Pausa' : 'Descanso') : exercise.nome,
                     !rest && seriesText ? h('span', { class: 'coach-stage-target' }, seriesText) : null,
@@ -973,9 +1010,10 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             stageHost = timerCard;
             let movement: HTMLElement;
             if (rest) {
+                if (restFigure) cleanups.push(restFigure.destroy);
                 movement = h('section', { class: 'card coach-workout-movement' },
                     h('div', { class: 'coach-workout-card-title' }, coachIcon('library'), h('h3', null, 'Próximo exercício')),
-                    h('strong', null, nextName ?? 'Fim da sessão'));
+                    h('strong', null, nextName ?? 'Fim da sessão'), restFigure?.el, camera?.host);
             } else {
                 const figure = exercise.poseKeyframes ? avatar(exercise, 230) : null;
                 if (figure) cleanups.push(figure.destroy);
@@ -994,7 +1032,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     if (inSummary) summary(); else render();
     persist();
     window.addEventListener('pagehide', persist);
-    return () => { window.removeEventListener('pagehide', persist); document.removeEventListener('fullscreenchange', syncFullscreen); leaveFullscreen(); stop();cancelCountdown();closeCamera();persist();cleanup();personal.stop();try{window.speechSynthesis?.cancel();}catch{} };
+    return () => { window.removeEventListener('pagehide', persist); document.removeEventListener('fullscreenchange', syncFullscreen); leaveFullscreen(); stop();cancelCountdown();clearHold();closeCamera();persist();cleanup();personal.stop();try{window.speechSynthesis?.cancel();}catch{} };
 }
 export function progressScreen(root: HTMLElement): void { const p = page(root, 'Evolução'); const { plan,archives,metrics } = loadCoach();
 const freeHistory = listHistory().filter(entry => entry.coachOrigin === 'routine' || entry.coachOrigin === 'practice');

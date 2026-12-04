@@ -26,7 +26,7 @@ export type LiveEvent = { kind:'rep'; count:number; amplitude:number } | { kind:
  | { kind:'framed' } | { kind:'unframed' }
  /** Para a voz do modo personal (issue #33): problema de enquadramento (no máximo a cada 4 s) e repetição rasa com a dica do detector. */
  | { kind:'issue'; issue:FramingIssue } | { kind:'shallow'; cue:string };
-export interface LiveCameraHandle { el:HTMLElement; destroy:()=>void; /** Quantas câmeras o aparelho tem (0 se não der para listar). */ cameraCount:()=>Promise<number>; /** Troca para a câmera seguinte e guarda a escolha; devolve o nome dela, ou null se só há uma. */ nextCamera:()=>Promise<string|null> }
+export interface LiveCameraHandle { el:HTMLElement; destroy:()=>void; /** Quantas câmeras o aparelho tem (0 se não der para listar). */ cameraCount:()=>Promise<number>; /** Troca para a câmera seguinte e guarda a escolha; devolve o nome dela, ou null se só há uma. */ nextCamera:()=>Promise<string|null>; /** Silhueta-guia sobre o vídeo enquanto o treino espera o enquadramento (issue #35). */ setGuide:(on:boolean)=>void }
 /** Controle por gesto (issues #29 e #31): um alvo no vídeo; `label` diz o que a mão parada nele fará agora (null esconde o alvo); `toggle` executa. */
 export interface GestureControl { target:DwellTarget; label:()=>string|null; toggle:()=>void }
 /** Esqueleto (issue #24): branco enquanto procura ou calibra, verde quando o corpo está enquadrado e a avaliação roda; verde-limão quando estima com o corpo parcial (issue #27). */
@@ -51,7 +51,7 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
  const rep=ex.tipo==='reps'?DETECTORS[ex.detector]?.():undefined,hold=ex.tipo==='tempo'?HOLD_DETECTORS[ex.detector]?.():undefined;const detector=rep??hold;
  const score=()=>rep?(count?{score:good/count}:{}):(activeMs?{score:Math.min(1,holdMs/activeMs)}:{});
  const emit=(live=0)=>update({reps:count,holdSeconds:Math.floor(holdMs/1000),confidence:n?confidence/n:0,coverage:n?coverage/n:0,...(ampN?{amplitude:amp/ampN}:{}),live,...score()});
- if(!detector){hint.textContent='Detector indisponível. Use o registro manual.';return{el,destroy:()=>view.destroy(),cameraCount:async()=>0,nextCamera:async()=>null};}
+ if(!detector){hint.textContent='Detector indisponível. Use o registro manual.';return{el,destroy:()=>view.destroy(),cameraCount:async()=>0,nextCamera:async()=>null,setGuide:()=>{}};}
  /** Rotação do aparelho (issue #30): a câmera reabre na orientação nova; um só pedido por vez, compartilhado com "Trocar câmera". */
  const orientation=typeof matchMedia==='function'?matchMedia('(orientation: portrait)'):null;let portraitOpen=portraitNow(),orientTimer:number|undefined,switching=false;
  const onOrientation=()=>{if(orientTimer!==undefined)window.clearTimeout(orientTimer);orientTimer=window.setTimeout(()=>{orientTimer=undefined;if(disposed||switching||!runtime.isRunning||portraitNow()===portraitOpen)return;void reopen(runtime.detector.activeCamera()?.deviceId||loadPrefs().cameraId,'Ajustando a câmera à orientação…');},400);};
@@ -91,5 +91,5 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
   if(!await reopen(pick.deviceId,`Trocando para ${name}…`))return null;
   savePrefs({cameraId:pick.deviceId});status(tip?`${name}: ${tip.toLocaleLowerCase('pt-BR')}.`:`${name} ligada.`);return name;
  }
- return{el,destroy:stop,cameraCount,nextCamera};
+ return{el,destroy:stop,cameraCount,nextCamera,setGuide:on=>view.setGuide(on)};
 }

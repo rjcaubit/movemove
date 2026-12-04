@@ -235,8 +235,11 @@ test('Coach: plano gerado repete séries e o treino percorre série, pausa e blo
   const exercises = page.getByRole('list', { name: 'Sequência de exercícios' });
   await expect(exercises.getByText(/^2× \d+ s$/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Iniciar treino', exact: true }).click();
-  // Modo automático ligado por padrão: a contagem 3-2-1 aparece antes do cronômetro.
+  // Modo automático ligado por padrão: a contagem 3-2-1 aparece antes do cronômetro. No palco, o botão fica no menu de ajustes (issue #34).
+  const menu = page.getByRole('button', { name: 'Ajustes do treino' });
+  if (await menu.count()) await menu.click();
   await expect(page.getByRole('button', { name: 'Modo automático ligado' })).toBeVisible();
+  if (await menu.count()) await menu.click();
   await expect(page.locator('.coach-countdown')).toBeVisible();
   // Aquecimento é 1 série; pula para chegar ao primeiro bloco com séries.
   await page.getByRole('button', { name: 'Pular bloco' }).click();

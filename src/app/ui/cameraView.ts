@@ -55,6 +55,7 @@ export class CameraView {
   private appliedFit: 'cover' | 'contain' | null = null;
   private mirrored = true;
   private hotspots: Hotspot[] = [];
+  private guide = false;
   private lastResumeAt = 0;
 
   constructor(className = '') {
@@ -94,6 +95,8 @@ export class CameraView {
   /** Largura/altura do vídeo (4:3 enquanto não há metadados). */
   aspect(): number { return this.video.videoWidth && this.video.videoHeight ? this.video.videoWidth / this.video.videoHeight : 4 / 3; }
   setHotspots(spots: Hotspot[]): void { this.hotspots = spots; }
+  /** Silhueta-guia (issue #35): onde o corpo inteiro deve ficar enquanto o treino espera o enquadramento. */
+  setGuide(on: boolean): void { this.guide = on; }
 
   /** Ajuste efetivo agora (resolve o 'auto' pelo formato do vídeo × caixa). */
   effectiveFit(): 'cover' | 'contain' {
@@ -159,6 +162,7 @@ export class CameraView {
     const dh = vh * scale;
     const ox = (cw - dw) / 2;
     const oy = (ch - dh) / 2;
+    if (this.guide) this.drawGuide(ctx, ox, oy, dw, dh, Math.max(2.5, Math.min(cw, ch) / 95));
     for (const spot of this.hotspots) this.drawHotspot(ctx, spot, ox, oy, dw, dh, Math.max(2.5, Math.min(cw, ch) / 95));
     const f = this.frame;
     if (!f || this.style.visible === false) return;
@@ -255,6 +259,37 @@ export class CameraView {
       ctx.fillStyle = '#fff';
       ctx.fillText(b.text, bx + padX, y + fontPx * 0.05);
     }
+  }
+
+  /**
+   * Silhueta tracejada de um corpo em pé ocupando ~90% da altura do quadro, centrada: cabeça, tronco, braços
+   * levemente abertos e pernas. Proporções em fração da altura, para valer em paisagem e em retrato.
+   */
+  private drawGuide(ctx: CanvasRenderingContext2D, ox: number, oy: number, dw: number, dh: number, unit: number): void {
+    const cx = ox + dw / 2;
+    const X = (dx: number) => cx + dx * dh;
+    const Y = (v: number) => oy + v * dh;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = unit * 1.1;
+    ctx.strokeStyle = 'rgba(244, 238, 231, .42)';
+    ctx.setLineDash([unit * 2.2, unit * 2.2]);
+    // Começa a um terço da altura: a faixa de cima fica livre para os alvos de gesto e o aviso de espera.
+    ctx.beginPath();
+    ctx.arc(X(0), Y(.36), .048 * dh, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    // tronco
+    ctx.moveTo(X(-.09), Y(.47)); ctx.lineTo(X(.09), Y(.47)); ctx.lineTo(X(.065), Y(.68)); ctx.lineTo(X(-.065), Y(.68)); ctx.closePath();
+    // braços
+    ctx.moveTo(X(-.09), Y(.47)); ctx.lineTo(X(-.145), Y(.58)); ctx.lineTo(X(-.17), Y(.69));
+    ctx.moveTo(X(.09), Y(.47)); ctx.lineTo(X(.145), Y(.58)); ctx.lineTo(X(.17), Y(.69));
+    // pernas
+    ctx.moveTo(X(-.055), Y(.68)); ctx.lineTo(X(-.065), Y(.83)); ctx.lineTo(X(-.075), Y(.97));
+    ctx.moveTo(X(.055), Y(.68)); ctx.lineTo(X(.065), Y(.83)); ctx.lineTo(X(.075), Y(.97));
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** Anel do alvo do gesto: traço discreto sempre, arco cheio na cor de destaque conforme a mão fica, rótulo da ação abaixo. */

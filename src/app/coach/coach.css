@@ -361,6 +361,10 @@
 .coach-stage-rest { display: grid; place-content: center; gap: 10px; text-align: center; background: radial-gradient(ellipse at 50% 40%, #2b2420 0%, #0f0d0c 70%); }
 .coach-stage-rest span { color: var(--mv-ink-2); font-size: 1rem; }
 .coach-stage-rest strong { font: 600 2rem/1.1 var(--mv-display); }
+.coach-stage-rest .coach-guide-compact { background: transparent; margin: 0 auto 8px; }
+/* Descanso com câmera (issue #36): o aviso do próximo exercício fica sobre o vídeo e o boneco na janelinha, maior. */
+.coach-stage-rest.is-overlay { position: absolute; left: 0; right: 0; top: calc(78px + var(--mm-safe-top)); z-index: 1; background: none; pointer-events: none; text-shadow: 0 2px 16px #0f0d0c; }
+.coach-stage-pip.is-rest { width: 150px; height: 150px; }
 .coach-stage-shade { position: absolute; left: 0; right: 0; pointer-events: none; }
 .coach-stage-shade.is-top { top: 0; height: 160px; background: linear-gradient(#0f0d0cd9, #0f0d0c00); }
 .coach-stage-shade.is-bottom { bottom: 0; height: 56%; background: linear-gradient(#0f0d0c00, #0f0d0cbf 40%, #0f0d0cf7 100%); }
@@ -381,6 +385,12 @@
 .coach-stage-icon:hover { background: #2a2622cc; }
 .coach-stage-icon[aria-pressed="true"]:hover { background: var(--mv-ember-deep); }
 .coach-stage-tools .coach-workout-voice { padding-inline: 12px; min-height: 44px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+/* Menu de ajustes do palco (issue #34): voz, automático e layout fora da barra. */
+.coach-stage-menu-panel { position: absolute; right: 14px; top: calc(66px + var(--mm-safe-top)); z-index: 3; display: grid; gap: 4px; padding: 10px; min-width: 240px; border-radius: 18px; background: #1e1b18f2; border: 1px solid var(--mv-line-2); box-shadow: 0 12px 40px #0f0d0c99; }
+.coach-stage-menu-panel[hidden] { display: none; }
+.coach-stage-menu-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.coach-stage-menu-row > span { font-size: .95rem; color: var(--mv-ink); }
+.coach-stage-menu-row .coach-workout-voice { flex: 1; min-height: 44px; }
 .coach-stage-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 12px; padding: 0 18px calc(16px + var(--mm-safe-bottom)); }
 .coach-stage-name { margin: 0; font: 700 clamp(1.7rem, 5.5vw, 2.6rem)/1 var(--mv-display); letter-spacing: -.005em; }
 .coach-stage-target { display: inline-block; white-space: nowrap; color: var(--mv-ember); font: 600 1rem/1 var(--mv-display); letter-spacing: .08em; text-transform: uppercase; margin-left: 10px; vertical-align: .35em; }
@@ -437,7 +447,7 @@
 }
 .coach-countdown.is-go { color: var(--mv-ember); font-size: clamp(5rem, 30vmin, 14rem); }
 /* Aguardando o enquadramento (issue #31): aviso discreto no alto, sem cobrir o vídeo nem as dicas. */
-.coach-countdown.is-wait { place-items: start center; padding-top: calc(170px + var(--mm-safe-top, 0px)); font-size: clamp(1.3rem, 5vmin, 2rem); letter-spacing: .02em; background: none; text-align: center; }
+.coach-countdown.is-wait { place-items: start center; padding: calc(166px + var(--mm-safe-top, 0px)) 27% 0; font-size: clamp(1.1rem, 4vmin, 1.8rem); line-height: 1.15; letter-spacing: .02em; background: none; text-align: center; }
 .coach-workout-timing { position: relative; }
 .coach-workout-timing .coach-countdown { border-radius: var(--mv-r-m); font-size: 5rem; background: #1e1b18e6; }
 .coach-workout-timing .coach-countdown.is-go { font-size: 4rem; }
