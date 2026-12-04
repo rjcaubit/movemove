@@ -103,6 +103,23 @@ entram no `movemove-detectores.json` (`score`).
   alto, o que ajuda nos movimentos em pé. A reabertura e "Trocar câmera" compartilham o mesmo `reopen`, um
   por vez. Nada trava a orientação: quem decide é a pessoa girando o aparelho.
 
+## Enquadramento guiado, descanso com câmera e sobreposição (issues #35, #36 e #41)
+
+- **Silhueta-guia (#35):** enquanto o treino espera o enquadramento, `CameraView.setGuide(true)` desenha uma
+  silhueta tracejada em pé (cabeça a um terço da altura, pés a 97%) centrada no quadro; a faixa de cima fica
+  livre para os alvos de gesto e o aviso. A contagem só dispara depois de **3 s seguidos** com o evento
+  `framed` ativo (`holdForStart` em `screens.ts`), com o aviso "Segure a posição · 3/2/1"; `unframed` zera.
+- **Descanso com câmera (#36):** no descanso e na pausa entre séries o `workoutCamera` abre já com o
+  exercício seguinte (`restExercise`), com `active` falso (nada é contado) e os gestos "Pular" (fecha a espera)
+  e "Pausar/Retomar" (relógio). O boneco do próximo exercício fica na janelinha (`.coach-stage-pip.is-rest`).
+- **Sobreposição no lab (#41):** `LiveCameraHandle.setOverlay({ ghost, focus, frozen })`. `ghost` desenha
+  o boneco de referência (`COACH_ANIMATIONS[poseKeyframes]`) sobre o vídeo via `CameraView.setGhost`: a
+  escala é a altura em pé da pessoa (nariz → tornozelos, suavizada e sem encolher) sobre a altura do boneco
+  (`FIG.GROUND` − topo da cabeça), ancorado nos pés e no centro do quadril (EMA 5 %), com o x corrigido pela
+  proporção do vídeo. Só aparece com nariz, quadril e tornozelos visíveis, ou seja, movimentos em pé; no chão
+  a janelinha continua sendo a referência. `focus` destaca `detector.focusJoints` em verde (amplitude ao vivo
+  ≥ 0,75) ou laranja. `frozen` congela o quadro e a leitura.
+
 ## Limites conhecidos (para o laboratório)
 
 - `calfRaise` e `scapularPull` medem deslocamentos pequenos (2 % da altura, 12 % do torso); exigem câmera
