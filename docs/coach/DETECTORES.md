@@ -80,6 +80,22 @@ entram no `movemove-detectores.json` (`score`).
   enquadramento exige. A câmera já abre com 4:3 e zoom mínimo; "Trocar câmera" (quando há mais de
   uma) percorre as câmeras do aparelho e guarda a escolha em `prefs.cameraId`, a mesma dos jogos.
 
+## Tela cheia, gesto de pausa e rotação (issues #29 e #30)
+
+- **Tela cheia**: botão nas ferramentas do palco (Fullscreen API em `document.documentElement`); não aparece
+  onde o navegador não oferece (iPhone). Sai sozinha ao encerrar o treino ou ao sair da tela.
+- **Gesto de pausa** (`hand-dwell.ts`): um alvo redondo fica desenhado no canto superior direito da imagem
+  (`PAUSE_TARGET`, do lado em que a mão direita aparece com a câmera espelhada) com o rótulo da ação atual
+  (Iniciar / Pausar / Cancelar). Manter um pulso dentro dele por 1,5 s (`DWELL_MS`) preenche o anel, toca um
+  bipe e executa o mesmo que o botão. Para disparar de novo é preciso tirar a mão e esperar 1,5 s
+  (`COOLDOWN_MS`). A outra mão precisa estar abaixo do ombro, senão barra, polichinelo e sustentações
+  disparariam a pausa. O gesto roda antes das checagens de enquadramento, porque quem está pausado pode estar
+  fora da posição. Só o treino passa o `GestureControl`; o laboratório não tem alvo.
+- **Rotação**: `liveCamera` escuta `(orientation: portrait)` e, 400 ms depois de a orientação mudar, reabre a
+  câmera na resolução nova (480×640 ou 640×480), religa o vídeo e zera a calibração. Em retrato o quadro é mais
+  alto, o que ajuda nos movimentos em pé. A reabertura e "Trocar câmera" compartilham o mesmo `reopen`, um
+  por vez. Nada trava a orientação: quem decide é a pessoa girando o aparelho.
+
 ## Limites conhecidos (para o laboratório)
 
 - `calfRaise` e `scapularPull` medem deslocamentos pequenos (2 % da altura, 12 % do torso); exigem câmera

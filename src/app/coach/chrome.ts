@@ -21,6 +21,8 @@ const paths = {
     skip: 'M6 5v14l9-7z M18 5v14',
     voice: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M6 11a6 6 0 0 0 12 0 M12 17v4',
     layout: 'M4 5h16v14H4z M4 12h16 M12 12v7',
+    expand: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
+    compress: 'M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5',
     auto: 'M13 2 4 14h7l-1 8 9-12h-7z',
     lab: 'M9 3h6 M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3 M8 15h8',
 } as const;

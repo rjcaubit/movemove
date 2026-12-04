@@ -38,5 +38,7 @@ export const goBeep = (): void => tone(1320, 380, .22);
 export function doneBeep(): void { tone(988, 140); tone(740, 220, .18, .17); }
 /** Repetição com amplitude completa (issue #24): "plim", dois toques curtos subindo. */
 export function repBeep(): void { tone(1568, 70, .14); tone(2093, 160, .16, .07); }
+/** Gesto da mão reconhecido (issue #29): um toque médio, distinto do plim e da contagem. */
+export const gestureBeep = (): void => tone(1175, 160, .16);
 /** Repetição contada, mas rasa: um toque curto e grave. */
 export const shallowBeep = (): void => tone(392, 110, .1);

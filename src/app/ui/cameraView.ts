@@ -32,6 +32,9 @@ export interface SkeletonStyle {
 
 const BADGE_COLOR = '#e8843c';
 
+/** Alvo do gesto de pausa (issue #29), em coordenadas da imagem exibida; `progress` 0..1 preenche o anel. */
+export interface Hotspot { u: number; v: number; r: number; progress: number; label: string }
+
 /**
  * 'auto' = preenche a tela (cover) só quando o corte é pequeno; se o cover
  * esconder mais de ~20% do quadro, mostra o quadro inteiro (contain).
@@ -51,6 +54,7 @@ export class CameraView {
   private fitMode: FitMode = 'auto';
   private appliedFit: 'cover' | 'contain' | null = null;
   private mirrored = true;
+  private hotspot: Hotspot | null = null;
   private lastResumeAt = 0;
 
   constructor(className = '') {
@@ -86,6 +90,10 @@ export class CameraView {
     this.video.style.transform = m ? 'scaleX(-1)' : 'none';
   }
   get fit(): FitMode { return this.fitMode; }
+  get isMirrored(): boolean { return this.mirrored; }
+  /** Largura/altura do vídeo (4:3 enquanto não há metadados). */
+  aspect(): number { return this.video.videoWidth && this.video.videoHeight ? this.video.videoWidth / this.video.videoHeight : 4 / 3; }
+  setHotspot(spot: Hotspot | null): void { this.hotspot = spot; }
 
   /** Ajuste efetivo agora (resolve o 'auto' pelo formato do vídeo × caixa). */
   effectiveFit(): 'cover' | 'contain' {
@@ -144,8 +152,6 @@ export class CameraView {
     const cw = this.canvas.width;
     const ch = this.canvas.height;
     ctx.clearRect(0, 0, cw, ch);
-    const f = this.frame;
-    if (!f || this.style.visible === false) return;
     const vw = this.video.videoWidth || 16;
     const vh = this.video.videoHeight || 9;
     const scale = fit === 'cover' ? Math.max(cw / vw, ch / vh) : Math.min(cw / vw, ch / vh);
@@ -153,6 +159,9 @@ export class CameraView {
     const dh = vh * scale;
     const ox = (cw - dw) / 2;
     const oy = (ch - dh) / 2;
+    if (this.hotspot) this.drawHotspot(ctx, this.hotspot, ox, oy, dw, dh, Math.max(2.5, Math.min(cw, ch) / 95));
+    const f = this.frame;
+    if (!f || this.style.visible === false) return;
     const P = (k: Keypoint): [number, number] => [ox + (this.mirrored ? k.x : 1 - k.x) * dw, oy + k.y * dh];
     const ok = (i: number): Keypoint | null => {
       const k = f.keypoints[i];
@@ -246,6 +255,39 @@ export class CameraView {
       ctx.fillStyle = '#fff';
       ctx.fillText(b.text, bx + padX, y + fontPx * 0.05);
     }
+  }
+
+  /** Anel do alvo do gesto: traço discreto sempre, arco cheio na cor de destaque conforme a mão fica, rótulo da ação abaixo. */
+  private drawHotspot(ctx: CanvasRenderingContext2D, spot: Hotspot, ox: number, oy: number, dw: number, dh: number, unit: number): void {
+    const x = ox + spot.u * dw;
+    const y = oy + spot.v * dh;
+    const r = spot.r * dh;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = unit * 0.8;
+    ctx.strokeStyle = 'rgba(244, 238, 231, .45)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    if (spot.progress > 0) {
+      ctx.lineWidth = unit * 1.6;
+      ctx.strokeStyle = BADGE_COLOR;
+      ctx.beginPath();
+      ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * spot.progress);
+      ctx.stroke();
+      ctx.globalAlpha = 0.18 * spot.progress;
+      ctx.fillStyle = BADGE_COLOR;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    const fontPx = Math.round(unit * 4);
+    ctx.font = `600 ${fontPx}px Barlow, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(244, 238, 231, .9)';
+    ctx.fillText(spot.label, x, y);
+    ctx.textAlign = 'start';
   }
 
   destroy(): void {

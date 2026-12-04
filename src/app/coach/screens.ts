@@ -667,6 +667,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
         stop();
         cancelCountdown();
         closeCamera();
+        leaveFullscreen();
         cleanup();
         persist();
         p.classList.remove('coach-workout-active', 'is-stage');
@@ -757,7 +758,11 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
                             persist();
                         }
                     }
-                }, 'contain'); // Quadro inteiro sempre (issue #25): nada do que a câmera vê fica cortado, e o enquadramento exigido é o do quadro todo.
+                }, 'contain', undefined, { // Quadro inteiro sempre (issue #25): nada do que a câmera vê fica cortado, e o enquadramento exigido é o do quadro todo.
+                    // Gesto da mão (issue #29): o alvo no vídeo faz o mesmo que o botão Iniciar/Pausar/Cancelar.
+                    label: () => rest ? null : countingDown() ? 'Cancelar' : running ? 'Pausar' : remaining > 0 ? 'Iniciar' : null,
+                    toggle: () => { if (countingDown()) cancelCountdown(); else if (running) stop(); else start(); },
+                });
                 cameraCleanup = camera.destroy;
                 handle = camera;
                 if (swap) void camera.cameraCount().then(total => { if (token === cameraToken) swap.hidden = total < 2; });
@@ -780,6 +785,26 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             setPref(autoKey, auto ? 'on' : 'off');
             render();
         }, auto);
+    }
+    /** Tela cheia (issue #29): só onde o navegador oferece (iPhone não); o ícone acompanha o estado real, inclusive quando a pessoa sai com Esc. */
+    let fullscreenButton: HTMLButtonElement | null = null;
+    const syncFullscreen = () => {
+        if (!fullscreenButton) return;
+        const on = !!document.fullscreenElement;
+        fullscreenButton.replaceChildren(coachIcon(on ? 'compress' : 'expand', 22));
+        const label = on ? 'Sair da tela cheia' : 'Tela cheia';
+        fullscreenButton.setAttribute('aria-label', label); fullscreenButton.title = label; fullscreenButton.setAttribute('aria-pressed', String(on));
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    const leaveFullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => { /* Já saiu. */ }); };
+    function fullscreenToggle(): HTMLButtonElement | null {
+        if (!document.fullscreenEnabled) return null;
+        fullscreenButton = iconButton('expand', 'Tela cheia', () => {
+            if (document.fullscreenElement) leaveFullscreen();
+            else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* Navegador recusou: segue na janela. */ });
+        }, false);
+        syncFullscreen();
+        return fullscreenButton;
     }
     function layoutToggle(): HTMLButtonElement {
         return iconButton('layout', mode === 'stage' ? 'Ver em cards' : 'Ver em palco', () => {
@@ -856,7 +881,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
             const top = h('header', { class: 'coach-stage-top' },
                 iconButton('close', 'Encerrar treino', summary),
                 h('div', { class: 'coach-stage-progress' }, h('span', null, progressText), progress),
-                h('div', { class: 'coach-stage-tools' }, voiceControl, autoToggle(), camera?.toggle, camera?.swap, layoutToggle()));
+                h('div', { class: 'coach-stage-tools' }, voiceControl, autoToggle(), camera?.toggle, camera?.swap, fullscreenToggle(), layoutToggle()));
             const bottom = h('footer', { class: 'coach-stage-bottom' },
                 h('h2', { class: 'coach-stage-name' }, rest ? (seriesPause ? 'Pausa' : 'Descanso') : exercise.nome,
                     !rest && seriesText ? h('span', { class: 'coach-stage-target' }, seriesText) : null,
@@ -902,7 +927,7 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     if (inSummary) summary(); else render();
     persist();
     window.addEventListener('pagehide', persist);
-    return () => { window.removeEventListener('pagehide', persist); stop();cancelCountdown();closeCamera();persist();cleanup();try{window.speechSynthesis?.cancel();}catch{} };
+    return () => { window.removeEventListener('pagehide', persist); document.removeEventListener('fullscreenchange', syncFullscreen); leaveFullscreen(); stop();cancelCountdown();closeCamera();persist();cleanup();try{window.speechSynthesis?.cancel();}catch{} };
 }
 export function progressScreen(root: HTMLElement): void { const p = page(root, 'Evolução'); const { plan,archives,metrics } = loadCoach();
 const freeHistory = listHistory().filter(entry => entry.coachOrigin === 'routine' || entry.coachOrigin === 'practice');

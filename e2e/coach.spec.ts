@@ -286,3 +286,30 @@ test('Coach: laboratório de detectores lista movimentos e registra veredito', a
   await expect(page.getByRole('status').filter({ hasText: /^Agachamento: falhou/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Exportar JSON' })).toBeEnabled();
 });
+
+test('Coach: o palco oferece tela cheia e sai dela ao encerrar (issue #29)', async ({ page }) => {
+  const start = dayKey(Date.now());
+  const plan: Plan = {
+    id: 'fullscreen-coach', version: 1,
+    profile: { ...DEFAULT_PROFILE, start, weekdays: [localDate(start).getDay()] },
+    days: Array.from({ length: 30 }, (_, index) => {
+      const day = { id: 'day-' + (index + 1), date: offsetDate(start, index) };
+      return index === 0 ? { ...day, status: 'planned',
+        routine: { id: 'fullscreen', title: 'Agachamento', rest: 30, sets: [{ exerciseId: 'agachamento', seconds: 20, reps: 5 }] },
+      } : { ...day, status: 'rest' };
+    }),
+  };
+  await page.addInitScript(savedPlan => {
+    localStorage.setItem('mm2.coach', JSON.stringify({ v: 1, data: { plan: savedPlan, routines: [] } }));
+    localStorage.setItem('mm2.coach.stage', 'stage');
+  }, plan);
+  await page.goto('/app/#/coach/treino/day-1');
+  const enter = page.getByRole('button', { name: 'Tela cheia', exact: true });
+  await expect(enter).toBeVisible();
+  await enter.click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Sair da tela cheia', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Encerrar treino', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Resumo do treino' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+});
