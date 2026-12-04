@@ -313,3 +313,12 @@ test('Coach: o palco oferece tela cheia e sai dela ao encerrar (issue #29)', asy
   await expect(page.getByRole('heading', { name: 'Resumo do treino' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
+
+test('Coach: a voz do personal é uma opção que sobrevive ao recarregar (issue #33)', async ({ page }) => {
+  await page.goto('/app/#/coach/dados');
+  await expect(page.getByRole('radio', { name: 'Desligado' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Voz feminina' }).check();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Voz feminina' })).toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem('mm2.coach.personal'))).toBe('f');
+});

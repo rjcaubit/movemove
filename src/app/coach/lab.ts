@@ -157,7 +157,8 @@ export function labScreen(root: HTMLElement): () => void {
                 else if (event.kind === 'failed') logEvent('câmera não abriu');
                 else if (event.kind === 'framed') logEvent('corpo enquadrado');
                 else if (event.kind === 'unframed') logEvent('enquadramento perdido');
-                else logEvent(event.text);
+                else if (event.kind === 'status') logEvent(event.text);
+                // 'issue' e 'shallow' são para a voz do personal; o status em texto já cobre o laboratório.
             });
             host.replaceChildren(camera.el, ...(pip ? [pip] : []));
         } catch {

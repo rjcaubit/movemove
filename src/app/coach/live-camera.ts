@@ -23,7 +23,9 @@ export type LiveEvent = { kind:'rep'; count:number; amplitude:number } | { kind:
  /** Câmera não abriu (permissão, aparelho ocupado): quem espera o enquadramento pode seguir sem ela. */
  | { kind:'failed' }
  /** Corpo enquadrado e calibrado (esqueleto verde) / enquadramento perdido (issue #31). */
- | { kind:'framed' } | { kind:'unframed' };
+ | { kind:'framed' } | { kind:'unframed' }
+ /** Para a voz do modo personal (issue #33): problema de enquadramento (no máximo a cada 4 s) e repetição rasa com a dica do detector. */
+ | { kind:'issue'; issue:FramingIssue } | { kind:'shallow'; cue:string };
 export interface LiveCameraHandle { el:HTMLElement; destroy:()=>void; /** Quantas câmeras o aparelho tem (0 se não der para listar). */ cameraCount:()=>Promise<number>; /** Troca para a câmera seguinte e guarda a escolha; devolve o nome dela, ou null se só há uma. */ nextCamera:()=>Promise<string|null> }
 /** Controle por gesto (issues #29 e #31): um alvo no vídeo; `label` diz o que a mão parada nele fará agora (null esconde o alvo); `toggle` executa. */
 export interface GestureControl { target:DwellTarget; label:()=>string|null; toggle:()=>void }
@@ -66,7 +68,7 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
  /** Estimativa de movimento (issue #27): com a opção ligada, basta as articulações do movimento estarem visíveis; o enquadramento de corpo inteiro vira só um aviso. */
  const estimate=estimateEnabled();
  /** Gesto de pausa (issue #29): roda antes das checagens de enquadramento, porque a pessoa pausada pode estar fora da posição. */
- const gestures=controls.map(control=>({control,dwell:new HandDwell(),progress:0}));
+ const gestures=controls.map(control=>({control,dwell:new HandDwell(),progress:0}));let issueAt=-Infinity;
  /** Os alvos aparecem mesmo sem corpo no quadro (sem corpo não chegam quadros de pose), e o rótulo acompanha o botão. */
  const syncHotspots=()=>{view.setHotspots(gestures.flatMap(g=>{const label=g.control.label();if(!label){g.dwell.reset();g.progress=0;return[];}return[{...g.control.target,progress:g.progress,label}];}));};
  const hotspotTimer=gestures.length?window.setInterval(()=>{if(!disposed)syncHotspots();},250):undefined;
@@ -75,9 +77,9 @@ export function liveCamera(ex:CoachExercise,active:()=>boolean,update:(m:LiveMet
  const frame=()=>{if(!lastGood){lastGood=true;onEvent?.({kind:'framed'});}};
  const unframe=()=>{if(lastGood){lastGood=false;onEvent?.({kind:'unframed'});}};
  unsub=runtime.onFrame(f=>{if(disposed)return;view.setFrame(f);gesture(f);const dt=last?Math.min(150,Math.max(0,f.timestamp-last)):0;last=f.timestamp;const issue=detectIssueFor(ex.camera==='lateral'?'floor':'standing',f,view.visibleRect());const a=assessFrame(f,detector.focusJoints);const partial=estimate&&!!issue&&a.usable;const usable=partial||(!issue&&a.usable);
-  if(!usable){stableAt=0;if(lastGood)detector.reset();unframe();status(estimate&&issue?`${framingHint(issue)} Estimativa precisa ver as articulações do movimento.`:framingHint(issue));view.setStyle({color:SKELETON_SEARCH});if(active()){n++;confidence+=a.confidence;coverage+=a.coverage;emit();}return;}
+  if(!usable){stableAt=0;if(lastGood)detector.reset();unframe();status(estimate&&issue?`${framingHint(issue)} Estimativa precisa ver as articulações do movimento.`:framingHint(issue));view.setStyle({color:SKELETON_SEARCH});if(f.timestamp-issueAt>=4000){issueAt=f.timestamp;onEvent?.({kind:'issue',issue});}if(active()){n++;confidence+=a.confidence;coverage+=a.coverage;emit();}return;}
   if(!stableAt)stableAt=f.timestamp;if(f.timestamp-stableAt<700){status('Mantenha a posição para calibrar.');view.setStyle({color:SKELETON_SEARCH});return;}frame();view.setStyle({color:partial?SKELETON_PARTIAL:SKELETON_READY});if(!active()){detector.reset();status(partial?'Estimando com o corpo parcial. Inicie o cronômetro.':'Enquadramento pronto. Inicie o cronômetro.');return;}
-  n++;confidence+=a.confidence;coverage+=a.coverage;if(rep&&rep.process(f)){count++;const full=rep.lastAmplitude>=.75;if(full){good++;repBeep();}else shallowBeep();amp+=rep.lastAmplitude;ampN++;onEvent?.({kind:'rep',count,amplitude:rep.lastAmplitude});status(full?`Repetição ${count} detectada.`:`Repetição ${count} contada, mais rasa. ${formCue(ex.detector).live} Só se for confortável.`);}
+  n++;confidence+=a.confidence;coverage+=a.coverage;if(rep&&rep.process(f)){count++;const full=rep.lastAmplitude>=.75;if(full){good++;repBeep();}else{shallowBeep();onEvent?.({kind:'shallow',cue:formCue(ex.detector).live});}amp+=rep.lastAmplitude;ampN++;onEvent?.({kind:'rep',count,amplitude:rep.lastAmplitude});status(full?`Repetição ${count} detectada.`:`Repetição ${count} contada, mais rasa. ${formCue(ex.detector).live} Só se for confortável.`);}
   if(hold){activeMs+=dt;if(hold.process(f)){const before=Math.floor(holdMs/1000);holdMs+=dt;amp+=hold.liveAmplitude;ampN++;const now=Math.floor(holdMs/1000);if(now!==before)onEvent?.({kind:'hold',seconds:now});status(`Sustentação observada: ${now} s`);}else status(`Posição-alvo ainda não identificada. ${formCue(ex.detector).live}`);}
   emit(detector.liveAmplitude);
  });

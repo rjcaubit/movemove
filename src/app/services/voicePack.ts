@@ -5,13 +5,14 @@
  * No React Native, trocar por expo-av/react-native-sound mantendo a interface.
  */
 export const VOICE_ID = 'francisca-25';
-const BASE = `/voice/${VOICE_ID}/`;
 
 type Index = Record<string, string>;
 
 const norm = (t: string): string => t.trim().replace(/\s+/g, ' ');
 
-class VoicePack {
+/** Um pacote por pasta em `/voice/<id>/` (index.json + MP3). O da Francisca é o padrão; o modo personal (issue #33) cria os seus. */
+export class VoicePack {
+  private readonly base: string;
   private index: Index | null = null;
   private indexPromise: Promise<Index> | null = null;
   private buffers = new Map<string, AudioBuffer>();
@@ -19,7 +20,8 @@ class VoicePack {
   private ctx: AudioContext | null = null;
   private current: AudioBufferSourceNode | null = null;
 
-  constructor() {
+  constructor(id: string = VOICE_ID) {
+    this.base = `/voice/${id}/`;
     if (typeof window === 'undefined') return;
     const unlock = (): void => { void this.context()?.resume(); };
     for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
@@ -36,7 +38,7 @@ class VoicePack {
   private loadIndex(): Promise<Index> {
     if (this.index) return Promise.resolve(this.index);
     if (!this.indexPromise) {
-      this.indexPromise = fetch(`${BASE}index.json`)
+      this.indexPromise = fetch(`${this.base}index.json`)
         .then((r) => (r.ok ? r.json() : {}))
         .catch(() => ({}))
         .then((idx: Index) => { this.index = idx; return idx; });
@@ -55,7 +57,7 @@ class VoicePack {
       const ctx = this.context();
       if (!file || !ctx) return null;
       try {
-        const res = await fetch(BASE + file);
+        const res = await fetch(this.base + file);
         if (!res.ok) return null;
         const buf = await ctx.decodeAudioData(await res.arrayBuffer());
         this.buffers.set(key, buf);
@@ -76,8 +78,11 @@ class VoicePack {
     await Promise.all([...new Set(texts)].map((t) => this.load(t)));
   }
 
-  /** Toca a frase se ela já estiver pronta. false = use a voz do navegador. */
-  play(text: string): boolean {
+  /** A frase existe no índice? (null enquanto o índice não chegou.) */
+  has(text: string): boolean | null { return this.index ? norm(text) in this.index : null; }
+
+  /** Toca a frase se ela já estiver pronta. false = use a voz do navegador. `onEnded` avisa o fim (fila do modo personal). */
+  play(text: string, onEnded?: () => void): boolean {
     const buf = this.buffers.get(norm(text));
     const ctx = this.ctx;
     if (!buf || !ctx || ctx.state !== 'running') {
@@ -88,7 +93,7 @@ class VoicePack {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.connect(ctx.destination);
-    src.onended = () => { if (this.current === src) this.current = null; };
+    src.onended = () => { if (this.current === src) this.current = null; onEnded?.(); };
     src.start();
     this.current = src;
     return true;

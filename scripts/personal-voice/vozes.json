@@ -1,0 +1,8 @@
+{
+ "feminina": {"id": "f", "referencia": "ref/feminina.wav", "semente": 1, "temperatura": 0.7,
+  "texto": "Olá! Eu sou o seu personal. Vamos começar o treino de hoje com calma. Respire fundo, mantenha a postura e conte comigo em cada repetição.",
+  "origem": "take do Higgs Audio v3 sem referência, semente 1 (04/12/2026); voz sintética, sem pessoa real"},
+ "masculina": {"id": "m", "referencia": "ref/masculina.wav", "semente": 7, "temperatura": 0.7,
+  "texto": "Olá! Eu sou o seu personal. Vamos começar o treino de hoje com calma. Respire fundo, mantenha a postura e conte comigo em cada repetição.",
+  "origem": "take do Higgs Audio v3 sem referência, semente 7 com <|prosody:pitch_low|> (04/12/2026); voz sintética, sem pessoa real"}
+}

@@ -424,6 +424,10 @@
     .coach-stage-pip { right: 20px; top: auto; bottom: 20px; width: 120px; height: 120px; }
 }
 
+/* Grupo de opções (voz do personal, issue #33) */
+.coach-radios { margin: 0; padding: 0; border: 0; min-width: 0; }
+.coach-radios legend { padding: 0; margin-bottom: 6px; }
+
 /* ---------- Contagem 3-2-1-Vai ---------- */
 .coach-countdown {
     position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; pointer-events: none;
