@@ -120,6 +120,24 @@ entram no `movemove-detectores.json` (`score`).
   a janelinha continua sendo a referência. `focus` destaca `detector.focusJoints` em verde (amplitude ao vivo
   ≥ 0,75) ou laranja. `frozen` congela o quadro e a leitura.
 
+## Espelho de academia (issue #42)
+
+Referência: Shadow Station (mealing.labs). Com a câmera contando (`showCamera && !rest`), o palco muda a hierarquia:
+
+- Número gigante = repetições (`pendingReps`, atualizado pela câmera e pelo stepper) ou os segundos no isométrico;
+  o relógio vira o chip `.coach-mirror-state` (Esperando / Preparando / Contando / Pausado), sincronizado em
+  `syncState()`. O chip do topo diz "Série 1 de 2 · Agachamento".
+- **Ângulos:** `joint-angles.ts` calcula o ângulo interno nas articulações lidas pelo detector (`focusJoints`
+  que têm cadeia: cotovelo, joelho, quadril, ombro), corrigido pela proporção do quadro, e `live-camera` passa
+  até duas etiquetas por quadro (`badges`); a cor segue o `highlight` (verde ≥ 0,75 de amplitude, laranja abaixo).
+- **Cartão de correção:** `showCue(título, texto)` sobre o vídeo por 3 s na repetição rasa (texto = dica do
+  detector, o mesmo que o personal fala) e na meta batida.
+- **Pílula:** `NEXT_TARGET` tem `shape: 'pill'` (centro u .5, v .11, largura .4, altura .09); a detecção da mão
+  usa o retângulo e o desenho preenche da esquerda. `PAUSE_TARGET` é um anel menor no canto (r .085).
+- **Aviso no quadro:** `CameraView.setGuide(on, label)` desenha "Entre no quadro para começar" / "Segure a
+  posição · 3" a 23,5 % da altura do quadro, entre a pílula e a cabeça da silhueta; o `.coach-countdown.is-wait`
+  fica invisível no palco (só leitores de tela).
+
 ## Limites conhecidos (para o laboratório)
 
 - `calfRaise` e `scapularPull` medem deslocamentos pequenos (2 % da altura, 12 % do torso); exigem câmera
