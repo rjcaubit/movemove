@@ -175,6 +175,46 @@
 .coach-exercise-preview { display: grid; place-items: center; min-height: 128px; padding: 7px; background: radial-gradient(ellipse at 50% 80%, #3a2a22, var(--mv-raised) 72%); }
 .coach-exercise-preview svg { display: block; width: min(100%, 112px); height: auto; }
 .coach-exercise-preview.is-guide svg { width: 28px; color: var(--mv-ink-3); }
+.coach-exercise-preview .coach-guide-compact { background: transparent; }
+/* Evolução (issue #39) */
+.coach-progress-summary { display: grid; gap: 12px; }
+.coach-progress-headline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.coach-progress-headline .h1 { margin: 0; }
+.coach-progress-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.coach-progress-stat { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--mv-r-s); background: var(--mv-raised); }
+.coach-progress-stat strong { font: 600 1.4rem/1 var(--mv-display); }
+.coach-progress-stat span { color: var(--mv-ink-2); font-size: .85rem; }
+.coach-progress-empty { display: grid; gap: 8px; border-color: #ff6a3d55; }
+.coach-cycle-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 360px; }
+.coach-cycle-cell { aspect-ratio: 1; border-radius: 6px; background: var(--mv-raised); border: 1px solid var(--mv-line); display: grid; place-items: center; font: 600 .8rem var(--mv-display); color: var(--mv-ink); padding: 0; }
+.coach-cycle-cell.is-done { background: var(--mv-ok); border-color: var(--mv-ok); }
+.coach-cycle-cell.is-partial { background: var(--mv-warn); border-color: var(--mv-warn); }
+.coach-cycle-cell.is-missed { background: #f07a6a40; border-color: #f07a6a80; }
+.coach-cycle-cell.is-planned { background: var(--mv-ember-soft); border-color: #ff6a3d66; }
+.coach-cycle-cell.is-today { background: var(--mv-ember); border-color: var(--mv-ember); color: var(--mv-on-ember); }
+.coach-cycle-cell.is-rest, .coach-cycle-cell.is-future { opacity: .55; }
+.coach-cycle-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--mv-ink-2); font-size: .85rem; }
+.coach-cycle-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.coach-cycle-legend i.coach-cycle-cell { width: 12px; height: 12px; aspect-ratio: auto; border-radius: 3px; display: inline-block; }
+.coach-week-bars { width: 100%; max-width: 420px; height: auto; display: block; }
+.coach-week-bar { fill: var(--mv-ember); }
+.coach-week-bar.is-empty { fill: var(--mv-line-2); }
+.coach-week-value { fill: var(--mv-ink); font: 600 13px var(--mv-display); }
+.coach-week-label { fill: var(--mv-ink-3); font: 500 11px var(--mv-text); }
+.coach-week-list, .coach-record-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.coach-week-list li, .coach-record-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--mv-line); font-size: .95rem; }
+.coach-week-list li:last-child, .coach-record-list li:last-child { border-bottom: 0; }
+.coach-record-list span, .coach-week-list span { color: var(--mv-ink-2); text-align: right; }
+.coach-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.coach-badge { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--mv-line-2); color: var(--mv-ink-3); font-size: .9rem; }
+.coach-badge.is-got { border-color: var(--mv-ok); color: var(--mv-ok); background: #6fd39b1a; }
+.coach-metric-chart { display: grid; gap: 4px; }
+.coach-metric-chart svg { width: 100%; max-width: 420px; height: auto; display: block; }
+.coach-metric-line { stroke: var(--mv-ember); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* Laboratório (issue #41): botões de sobreposição */
+.coach-lab-overlay { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-lab-overlay .coach-lab-toggle { min-height: 38px; padding: 6px 12px; font-size: .9rem; }
+.coach-lab-overlay .coach-lab-toggle[aria-pressed="true"] { background: var(--mv-ember-soft); border-color: var(--mv-ember); color: var(--mv-ink); }
 .coach-exercise-copy { display: grid; align-content: start; gap: 4px; padding: 12px 14px 14px; }
 .coach-exercise-copy strong { font-size: 1rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
 .coach-exercise-copy small { font-size: .8rem; line-height: 1.4; color: var(--mv-ink-2); }

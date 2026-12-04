@@ -34,6 +34,9 @@ const BADGE_COLOR = '#e8843c';
 
 /** Alvo do gesto de pausa (issue #29), em coordenadas da imagem exibida; `progress` 0..1 preenche o anel. */
 export interface Hotspot { u: number; v: number; r: number; progress: number; label: string }
+/** Boneco de referência sobre o vídeo (issue #41), nas mesmas coordenadas normalizadas dos keypoints. */
+export interface GhostPose { head: { x: number; y: number }; r: number; near: Array<Array<{ x: number; y: number }>>; far: Array<Array<{ x: number; y: number }>> }
+const GHOST_COLOR = '#ff6a3d';
 
 /**
  * 'auto' = preenche a tela (cover) só quando o corte é pequeno; se o cover
@@ -56,6 +59,7 @@ export class CameraView {
   private mirrored = true;
   private hotspots: Hotspot[] = [];
   private guide = false;
+  private ghost: GhostPose | null = null;
   private lastResumeAt = 0;
 
   constructor(className = '') {
@@ -97,6 +101,7 @@ export class CameraView {
   setHotspots(spots: Hotspot[]): void { this.hotspots = spots; }
   /** Silhueta-guia (issue #35): onde o corpo inteiro deve ficar enquanto o treino espera o enquadramento. */
   setGuide(on: boolean): void { this.guide = on; }
+  setGhost(ghost: GhostPose | null): void { this.ghost = ghost; }
 
   /** Ajuste efetivo agora (resolve o 'auto' pelo formato do vídeo × caixa). */
   effectiveFit(): 'cover' | 'contain' {
@@ -164,6 +169,7 @@ export class CameraView {
     const oy = (ch - dh) / 2;
     if (this.guide) this.drawGuide(ctx, ox, oy, dw, dh, Math.max(2.5, Math.min(cw, ch) / 95));
     for (const spot of this.hotspots) this.drawHotspot(ctx, spot, ox, oy, dw, dh, Math.max(2.5, Math.min(cw, ch) / 95));
+    if (this.ghost) this.drawGhost(ctx, this.ghost, ox, oy, dw, dh, Math.max(2.5, Math.min(cw, ch) / 95));
     const f = this.frame;
     if (!f || this.style.visible === false) return;
     const P = (k: Keypoint): [number, number] => [ox + (this.mirrored ? k.x : 1 - k.x) * dw, oy + k.y * dh];
@@ -288,6 +294,29 @@ export class CameraView {
     // pernas
     ctx.moveTo(X(-.055), Y(.68)); ctx.lineTo(X(-.065), Y(.83)); ctx.lineTo(X(-.075), Y(.97));
     ctx.moveTo(X(.055), Y(.68)); ctx.lineTo(X(.065), Y(.83)); ctx.lineTo(X(.075), Y(.97));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Boneco de referência em laranja translúcido, por baixo do esqueleto lido; os traços do lado de longe mais claros. */
+  private drawGhost(ctx: CanvasRenderingContext2D, g: GhostPose, ox: number, oy: number, dw: number, dh: number, unit: number): void {
+    const G = (p: { x: number; y: number }): [number, number] => [ox + (this.mirrored ? p.x : 1 - p.x) * dw, oy + p.y * dh];
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = GHOST_COLOR;
+    ctx.lineWidth = unit * 0.9;
+    const lines = (ls: GhostPose['near'], alpha: number) => {
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      for (const l of ls) l.forEach((p, i) => { const [x, y] = G(p); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.stroke();
+    };
+    lines(g.far, 0.3);
+    lines(g.near, 0.75);
+    const [hx, hy] = G(g.head);
+    ctx.beginPath();
+    ctx.arc(hx, hy, Math.max(unit, g.r * dh), 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }

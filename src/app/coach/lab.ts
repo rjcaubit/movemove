@@ -3,7 +3,7 @@ import { h } from '../ui/dom.ts';
 import { navigate } from '../router.ts';
 import { CATALOG, cameraReady, type CoachExercise } from './catalog.ts';
 import { avatar } from './avatar.ts';
-import type { LiveMetrics } from './live-camera.ts';
+import type { LiveMetrics, LiveCameraHandle, LabOverlay } from './live-camera.ts';
 
 /**
  * Laboratório de detectores: um movimento por vez (carrossel), câmera ligada o tempo todo com o
@@ -27,7 +27,20 @@ export function labScreen(root: HTMLElement): () => void {
     let store = loadLab();
     let index = -1;
     let current: CoachExercise | null = null;
-    let camera: { el: HTMLElement; destroy: () => void } | null = null;
+    let camera: LiveCameraHandle | null = null;
+    // Sobreposição (issue #41): boneco de referência alinhado ao corpo, articulações do detector coloridas pelo acerto, quadro congelado.
+    const labOverlay: LabOverlay = { ghost: true, focus: true, frozen: false };
+    const overlayButton = (key: keyof LabOverlay, label: string) => {
+        const b = h('button', { type: 'button', class: 'btn btn-secondary coach-btn coach-lab-toggle', 'aria-pressed': String(labOverlay[key]), on: { click: () => {
+            labOverlay[key] = !labOverlay[key];
+            b.setAttribute('aria-pressed', String(labOverlay[key]));
+            camera?.setOverlay({ [key]: labOverlay[key] });
+            logEvent(`${label.toLocaleLowerCase('pt-BR')}: ${labOverlay[key] ? 'ligado' : 'desligado'}`);
+        } } }, label);
+        return b;
+    };
+    const overlayBar = h('div', { class: 'coach-lab-overlay', role: 'group', 'aria-label': 'Sobreposição' },
+        overlayButton('ghost', 'Boneco sobre o vídeo'), overlayButton('focus', 'Articulações lidas'), overlayButton('frozen', 'Congelar quadro'));
     let guide: { el: HTMLElement; destroy: () => void } | null = null;
     let pip: HTMLElement | null = null;
     let token = 0;
@@ -160,6 +173,8 @@ export function labScreen(root: HTMLElement): () => void {
                 else if (event.kind === 'status') logEvent(event.text);
                 // 'issue' e 'shallow' são para a voz do personal; o status em texto já cobre o laboratório.
             });
+            camera.setOverlay({ ...labOverlay, frozen: false });
+            if (labOverlay.frozen) { labOverlay.frozen = false; overlayBar.querySelectorAll('button')[2]?.setAttribute('aria-pressed', 'false'); }
             host.replaceChildren(camera.el, ...(pip ? [pip] : []));
         } catch {
             if (mine === token) host.replaceChildren(h('p', { class: 'coach-lab-empty', role: 'status' }, 'Não foi possível iniciar a câmera.'), ...(pip ? [pip] : []));
@@ -167,12 +182,12 @@ export function labScreen(root: HTMLElement): () => void {
     }
 
     p.append(
-        h('p', { class: 'body' }, 'Escolha um movimento, faça-o de frente para a câmera (ou de lado, quando indicado) e compare com a figura. O acerto mostra quão perto da posição-alvo você está; registre o resultado para cada um.'),
+        h('p', { class: 'body' }, 'Escolha um movimento, faça-o de frente para a câmera (ou de lado, quando indicado) e siga o boneco laranja desenhado sobre o seu corpo. As articulações que o detector lê ficam verdes dentro da faixa e laranja fora; congele o quadro para comparar com calma. Registre o resultado para cada movimento.'),
         h('div', { class: 'coach-lab-carousel' }, arrow(-1), track, arrow(1)),
         h('div', { class: 'coach-lab-head' }, position, detectorInfo),
         h('div', { class: 'coach-lab-grid' },
             host,
-            h('div', { class: 'coach-lab-panel' }, big, liveBox, stats,
+            h('div', { class: 'coach-lab-panel' }, overlayBar, big, liveBox, stats,
                 h('button', { type: 'button', class: 'btn btn-secondary coach-btn', on: { click: () => { if (current) void open(current); } } }, coachIcon('skip', 18), ' Zerar contagem'),
                 log)),
         h('section', { class: 'card coach-stack' }, h('h2', { class: 'h2' }, 'Veredito deste movimento'), note,

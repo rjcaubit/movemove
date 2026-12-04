@@ -1,7 +1,8 @@
 import { coachHeading, coachIcon } from './chrome.ts';
 import { createFigure } from '../ui/figure.ts';
 import { offlineSettings } from './offline-settings.ts';
-import { h, clear } from '../ui/dom.ts';
+import { h, s, clear } from '../ui/dom.ts';
+import { cycleCells, weeklyTotals, records, streak, agoLabel, metricSeries, linePoints, type CellState, type MetricPoint } from './progress-data.ts';
 import { navigate } from '../router.ts';
 import { GROUP_LABEL } from '../services/catalog.ts';
 import { CATALOG, COACH_ANIMATIONS, getExercise, isReferenceExercise, EQUIP_LABEL, cameraReady, type CoachEquipment as Equipment } from './catalog.ts';
@@ -15,7 +16,7 @@ import { PERSONAL, PERSONAL_FRAMING, exerciseLine, postureLine } from './persona
 import { avatar } from './avatar.ts';
 import { relations, breathing, availablePresets, presetsFor, PRESET_LEVELS, progressionLinks } from './school.ts';
 import { dayKey, fmtClock } from '../services/format.ts';
-import { addHistory, listHistory, clearCoachHistory } from '../services/history.ts';
+import { addHistory, clearCoachHistory } from '../services/history.ts';
 import { GOALS, LEVELS, DEFAULT_PROFILE, MAX_SERIES, EFFORT_CUE, generatePlan, duration, setSeries, localDate, reschedule, advice, isLowImpact, validRoutine, validPlan, eligible, trainWindow, type Profile, type Routine, type Day, type Result } from './model.ts';
 import { countBeep, goBeep, doneBeep } from './beeps.ts';
 import { loadCoach, saveCoach, finishCoach, exportCoach, importCoach, activatePlan, applyProposals } from './store.ts';
@@ -286,7 +287,7 @@ function exerciseStill(exercise: typeof CATALOG[number], size: number): SVGSVGEl
     return figure.el;
 }
 
-export function libraryScreen(root: HTMLElement): void {
+export function libraryScreen(root: HTMLElement): () => void {
     const p = page(root, 'Exercícios');
     const list = h('div', { class: 'coach-library-grid' });
     const count = h('p', { class: 'coach-result-count', role: 'status' });
@@ -316,6 +317,24 @@ export function libraryScreen(root: HTMLElement): void {
         illustrations.set(e.id, image);
         return image;
     }
+    // Boneco vivo no card (issue #40): anima ao passar o mouse ou focar; no toque, por 5 s; em tela sem mouse, o card que cruza o meio da tela (um por vez).
+    const touchOnly = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+    const playing = new Map<Element, () => void>();
+    const starters = new Map<Element, () => void>();
+    const stopAll = () => { for (const stop of [...playing.values()]) stop(); };
+    const watcher = touchOnly && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(entries => { for (const en of entries) if (en.isIntersecting) starters.get(en.target)?.(); }, { rootMargin: '-42% 0px -42% 0px', threshold: 0 })
+        : null;
+    function livePreview(card: HTMLElement, preview: HTMLElement, e: typeof CATALOG[number]) {
+        let fig: { el: HTMLElement; destroy: () => void } | null = null; let timer: number | undefined;
+        const start = () => { if (fig) return; if (touchOnly) stopAll(); fig = avatar(e, 112, true); preview.replaceChildren(fig.el); playing.set(card, stop); };
+        function stop() { if (timer !== undefined) { window.clearTimeout(timer); timer = undefined; } if (!fig) return; fig.destroy(); fig = null; preview.replaceChildren(thumbnail(e)); playing.delete(card); }
+        card.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') start(); });
+        card.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') stop(); });
+        card.addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse') return; start(); if (timer !== undefined) window.clearTimeout(timer); timer = window.setTimeout(stop, 5000); });
+        card.addEventListener('focus', start); card.addEventListener('blur', stop);
+        starters.set(card, start); watcher?.observe(card);
+    }
     function render() {
         const search = searchable(input.value).trim();
         const favorites = new Set(fav.checked ? loadCoach().favorites : []);
@@ -329,13 +348,18 @@ export function libraryScreen(root: HTMLElement): void {
             (!cam.checked || cameraReady(e.id)) && (equip.value === 'all' || e.equipamento === equip.value ||
                 (e.equipamento === 'halteres-banco' && ['halteres', 'banco'].includes(equip.value))));
         count.textContent = filtered.length + (filtered.length === 1 ? ' exercício' : ' exercícios');
-        list.replaceChildren(...filtered.map(e => h('button', { class: 'card coach-exercise', on: { click: () => navigate('/coach/exercicio/' + e.id) } },
-            h('span', { class: e.poseKeyframes ? 'coach-exercise-preview' : 'coach-exercise-preview is-guide', 'aria-hidden': 'true' },
-                e.poseKeyframes ? thumbnail(e) : coachIcon('library')),
-            h('span', { class: 'coach-exercise-copy' }, h('strong', null, e.nome),
-                h('small', null, [...e.grupo.map(g => GROUP_LABEL[g]), e.equipamento === 'nenhum' ? 'sem equipamento' : EQUIP_LABEL[e.equipamento].toLocaleLowerCase('pt-BR')].join(', ')),
-                h('small', null, [LIBRARY_LEVELS[e.nivel ?? 'iniciante'], ...(e.categorias ?? []).map(key => LIBRARY_CATEGORIES[key])].join(', ')),
-                h('small', { class: 'coach-method' }, cameraReady(e.id) ? 'Câmera opcional' : 'Manual')))));
+        stopAll(); watcher?.disconnect(); starters.clear();
+        list.replaceChildren(...filtered.map(e => {
+            const preview = h('span', { class: e.poseKeyframes ? 'coach-exercise-preview' : 'coach-exercise-preview is-guide', 'aria-hidden': 'true' },
+                e.poseKeyframes ? thumbnail(e) : coachIcon('library'));
+            const card = h('button', { class: 'card coach-exercise', on: { click: () => navigate('/coach/exercicio/' + e.id) } }, preview,
+                h('span', { class: 'coach-exercise-copy' }, h('strong', null, e.nome),
+                    h('small', null, [...e.grupo.map(g => GROUP_LABEL[g]), e.equipamento === 'nenhum' ? 'sem equipamento' : EQUIP_LABEL[e.equipamento].toLocaleLowerCase('pt-BR')].join(', ')),
+                    h('small', null, [LIBRARY_LEVELS[e.nivel ?? 'iniciante'], ...(e.categorias ?? []).map(key => LIBRARY_CATEGORIES[key])].join(', ')),
+                    h('small', { class: 'coach-method' }, cameraReady(e.id) ? 'Câmera opcional' : 'Manual')));
+            if (e.poseKeyframes) livePreview(card, preview, e);
+            return card;
+        }));
         if (!filtered.length) list.append(h('p', { class: 'card coach-empty' }, 'Nenhum exercício corresponde aos filtros.'));
     }
     p.firstElementChild?.append(button('Testar detectores', () => navigate('/coach/lab')));
@@ -347,6 +371,7 @@ export function libraryScreen(root: HTMLElement): void {
                 h('label', { class: 'coach-check' }, low, 'Sem saltos'), h('label', { class: 'coach-check' }, fav, 'Favoritos'), h('label', { class: 'coach-check' }, cam, 'Com detector de câmera')))),
     count, list);
     render();
+    return () => { stopAll(); watcher?.disconnect(); };
 }
 export function exerciseScreen(root: HTMLElement, params: Record<string, string>): () => void {
     const e = getExercise(params.id);
@@ -1060,12 +1085,70 @@ export function manualScreen(root: HTMLElement, params: Record<string, string>):
     window.addEventListener('pagehide', persist);
     return () => { window.removeEventListener('pagehide', persist); document.removeEventListener('fullscreenchange', syncFullscreen); leaveFullscreen(); stop();cancelCountdown();clearHold();closeCamera();persist();cleanup();personal.stop();try{window.speechSynthesis?.cancel();}catch{} };
 }
-export function progressScreen(root: HTMLElement): void { const p = page(root, 'Evolução'); const { plan,archives,metrics } = loadCoach();
-const freeHistory = listHistory().filter(entry => entry.coachOrigin === 'routine' || entry.coachOrigin === 'practice');
-if (freeHistory.length) p.append(h('h2', { class: 'h2' }, 'Sessões avulsas'), ...freeHistory.slice(0, 12).map(entry => h('article', { class: 'card coach-stack' }, h('strong', null, entry.title), text(`${dateLabel(dayKey(entry.at))} · ${entry.coachOrigin === 'practice' ? 'Prática' : 'Rotina livre'} · ${entry.reps} reps`)))); if (!plan) {
-    p.append(text('Crie um plano para acompanhar sua evolução.'));
-    return;
-} const results = plan.days.filter(d => d.result).map(d => d.result!); const total = plan.days.filter(d => d.routine).length; const complete = plan.days.filter(d => d.status === 'completed').length; p.append(h('div', { class: 'card coach-stack' }, h('h1', { class: 'h1' }, `${complete}/${total}`), text('Sessões concluídas no ciclo'), h('progress', { max: total || 1, value: complete }), text(`${results.reduce((a, r) => a + r.reps, 0)} reps registradas · ${Math.round(results.reduce((a, r) => a + r.seconds, 0) / 60)} min`)), ...plan.days.filter(d => d.result).map(d => h('div', { class: 'card coach-stack' }, h('strong', null, dateLabel(d.date)), text(`${d.result!.source === 'manual' ? 'Manual' : d.result!.source==='mixed'?'Misto':'Câmera'} · ${d.result!.completed}/${d.result!.total} blocos`), text(advice(d.result!))))); const all=[...(archives??[]),plan];p.append(h('h2',{class:'h2'},'Ciclos anteriores'),...(archives??[]).map(c=>h('div',{class:'card'},text(`${c.profile.start} · ${c.days.filter(d=>d.status==='completed').length} sessões concluídas`)))); const records=new Map<string,number>(); for(const cycle of all)for(const day of cycle.days)for(const b of day.result?.blocks??[])records.set(b.exerciseId,Math.max(records.get(b.exerciseId)??0,b.reps));p.append(h('h2',{class:'h2'},'Recordes de repetições por bloco'),...[...records].map(([id,n])=>text(`${getExercise(id)?.nome??id}: ${n}`)),h('h2',{class:'h2'},'Conquistas'),text(complete>0?'Primeiro treino registrado ✓':'Primeiro treino pendente'),text(complete>=3?'Três sessões concluídas ✓':'Meta: três sessões'),h('h2',{class:'h2'},'Medidas opcionais'),...(metrics??[]).map(m=>text(`${m.date}: ${m.weight??'—'} kg · ${m.waist??'—'} cm`))); const weight=number(0,0,400,()=>{}),waist=number(0,0,300,()=>{});p.append(label('Peso (kg; 0 para omitir)',weight),label('Cintura (cm; 0 para omitir)',waist),button('Registrar medidas',()=>{const w=weight.valueAsNumber,c=waist.valueAsNumber;if(!(w>0&&w<=400)&&!(c>0&&c<=300))return;const data=loadCoach();saveCoach({...data,metrics:[...(data.metrics??[]),{date:dayKey(Date.now()),...(w>0&&w<=400?{weight:w}:{}),...(c>0&&c<=300?{waist:c}:{})}]});navigate('/coach/evolucao');})); }
+export function progressScreen(root: HTMLElement): void {
+    // Evolução (issue #39): resumo, mapa do ciclo, semanas, recordes com data, conquistas e medidas com gráfico.
+    const p = page(root, 'Evolução');
+    p.classList.add('coach-progress-page');
+    const { plan, archives, metrics } = loadCoach();
+    if (!plan) { p.append(h('section', { class: 'card coach-stack' }, text('Sua evolução aparece aqui depois que você ativar um plano.'), button('Criar meu plano', () => navigate('/coach/perfil'), true))); return; }
+    const today = dayKey(Date.now());
+    const cells = cycleCells(plan, today);
+    const results = plan.days.filter(d => d.result).map(d => d.result!);
+    const total = plan.days.filter(d => d.routine).length;
+    const complete = plan.days.filter(d => d.status === 'completed').length;
+    const partial = plan.days.filter(d => d.status === 'partial').length;
+    const reps = results.reduce((a, r) => a + r.reps, 0);
+    const mins = Math.round(results.reduce((a, r) => a + r.seconds, 0) / 60);
+    const run = streak(plan, today);
+    const stat = (value: string | number, name: string) => h('div', { class: 'coach-progress-stat' }, h('strong', null, String(value)), h('span', null, name));
+    p.append(h('section', { class: 'card coach-progress-summary' },
+        h('div', { class: 'coach-progress-headline' }, h('h2', { class: 'h1' }, `${complete}/${total}`), text('sessões concluídas no ciclo')),
+        h('progress', { max: total || 1, value: complete, 'aria-label': 'Sessões concluídas' }),
+        h('div', { class: 'coach-progress-stats' }, stat(reps, 'reps registradas'), stat(mins + ' min', 'tempo ativo'), stat(run, run === 1 ? 'sessão seguida' : 'sessões seguidas'), partial ? stat(partial, 'parciais') : null)));
+    if (!results.length) {
+        const nextDay = plan.days.find(d => trainWindow(plan, d, today));
+        p.append(h('section', { class: 'card coach-progress-empty' }, h('strong', null, 'Seu primeiro treino ainda não foi registrado.'),
+            text(nextDay ? `${dateLabel(nextDay.date)} · ${nextDay.routine!.title}, ${Math.ceil(duration(nextDay.routine!) / 60)} min. Depois dele, o mapa, as semanas e os recordes começam a preencher.` : 'Quando o próximo treino do ciclo for feito, o mapa, as semanas e os recordes começam a preencher.'),
+            nextDay ? button('Abrir treino', () => navigate('/coach/dia/' + nextDay.id), true) : null));
+    }
+    const STATE_LABEL: Record<CellState, string> = { done: 'feito', partial: 'parcial', missed: 'perdido', today: 'hoje', planned: 'planejado', rest: 'descanso', future: 'descanso' };
+    const first = localDate(plan.days[0].date).getDay();
+    const cellText = (c: typeof cells[number]) => `${dateLabel(c.date)}: ${STATE_LABEL[c.state]}${c.reps ? `, ${c.reps} reps` : ''}`;
+    p.append(h('section', { class: 'card coach-stack' }, h('h2', { class: 'h2' }, 'Mapa do ciclo'),
+        h('div', { class: 'coach-cycle-grid', role: 'list', 'aria-label': 'Dias do ciclo' },
+            ...cells.map((c, i) => h('button', { type: 'button', role: 'listitem', class: 'coach-cycle-cell is-' + c.state, style: i === 0 ? 'grid-column-start:' + (first + 1) : undefined,
+                title: cellText(c), 'aria-label': cellText(c), on: { click: () => navigate('/coach/dia/' + c.id) } }, c.state === 'today' ? h('span', null, String(localDate(c.date).getDate())) : null))),
+        h('div', { class: 'coach-cycle-legend' }, ...(['done', 'partial', 'missed', 'planned', 'rest'] as CellState[]).map(st => h('span', null, h('i', { class: 'coach-cycle-cell is-' + st, 'aria-hidden': 'true' }), STATE_LABEL[st])))));
+    const weeks = weeklyTotals(plan);
+    const maxReps = Math.max(1, ...weeks.map(w => w.reps));
+    const W = 320, H = 120, pad = 8, bw = (W - pad * 2) / Math.max(1, weeks.length);
+    const bars = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'coach-week-bars', role: 'img', 'aria-label': 'Repetições por semana' },
+        ...weeks.flatMap((w, i) => { const bh = Math.round((w.reps / maxReps) * (H - 40)); const x = pad + i * bw; return [
+            s('rect', { x: x + bw * .18, y: H - 24 - bh, width: bw * .64, height: Math.max(bh, w.reps ? 2 : 0), rx: 6, class: 'coach-week-bar' + (w.done ? '' : ' is-empty') }),
+            s('text', { x: x + bw / 2, y: H - 28 - bh, 'text-anchor': 'middle', class: 'coach-week-value' }, w.reps ? String(w.reps) : ''),
+            s('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle', class: 'coach-week-label' }, w.label)]; }));
+    p.append(h('section', { class: 'card coach-stack' }, h('h2', { class: 'h2' }, 'Por semana'), bars,
+        h('ul', { class: 'coach-week-list' }, ...weeks.map(w => h('li', null, h('strong', null, w.label), h('span', null, `${w.done}/${w.planned} sessões · ${w.reps} reps · ${w.minutes} min`))))));
+    const best = records([...(archives ?? []), plan]).slice(0, 8);
+    p.append(h('section', { class: 'card coach-stack' }, h('h2', { class: 'h2' }, 'Recordes por exercício'),
+        best.length ? h('ul', { class: 'coach-record-list' }, ...best.map(r => { const e = getExercise(r.exerciseId); const value = e?.tipo === 'tempo' || (!r.reps && r.seconds) ? fmtClock(r.seconds) : `${r.reps} reps`; return h('li', null, h('strong', null, e?.nome ?? r.exerciseId), h('span', null, `${value} · ${agoLabel(r.date, today)}`)); }))
+            : text('Os recordes aparecem depois do primeiro treino registrado.')));
+    if (archives?.length) p.append(h('section', { class: 'card coach-stack' }, h('h2', { class: 'h2' }, 'Ciclos anteriores'),
+        ...archives.map(c => text(`${dateLabel(c.profile.start)} · ${c.days.filter(d => d.status === 'completed').length}/${c.days.filter(d => d.routine).length} sessões concluídas`))));
+    const badges: ReadonlyArray<readonly [boolean, string]> = [[complete > 0, 'Primeiro treino'], [complete >= 3, 'Três sessões'], [run >= 3, 'Três seguidas'], [complete >= 10, 'Dez sessões'], [total > 0 && complete >= total, 'Ciclo completo']];
+    p.append(h('section', { class: 'card coach-stack' }, h('h2', { class: 'h2' }, 'Conquistas'),
+        h('div', { class: 'coach-badges' }, ...badges.map(([got, name]) => h('span', { class: 'coach-badge' + (got ? ' is-got' : '') }, got ? '✓ ' + name : name)))));
+    const series = metricSeries(metrics);
+    const chart = (pts: MetricPoint[], unit: string, name: string) => pts.length < 2 ? null : h('div', { class: 'coach-metric-chart' }, h('span', { class: 'label' }, `${name}: ${pts[0].value} → ${pts[pts.length - 1].value} ${unit}`),
+        s('svg', { viewBox: '0 0 320 80', role: 'img', 'aria-label': name }, s('polyline', { points: linePoints(pts, 320, 80), fill: 'none', class: 'coach-metric-line' })));
+    const weight = number(0, 0, 400, () => {}), waist = number(0, 0, 300, () => {});
+    weight.value = ''; waist.value = ''; weight.placeholder = 'kg'; waist.placeholder = 'cm';
+    p.append(h('section', { class: 'card coach-stack' }, h('h2', { class: 'h2' }, 'Medidas opcionais'),
+        chart(series.weight, 'kg', 'Peso'), chart(series.waist, 'cm', 'Cintura'),
+        ...(metrics ?? []).slice(-5).reverse().map(m => text(`${dateLabel(m.date)}: ${m.weight ? m.weight + ' kg' : ''}${m.weight && m.waist ? ' · ' : ''}${m.waist ? m.waist + ' cm' : ''}`)),
+        h('div', { class: 'coach-grid' }, label('Peso (kg)', weight), label('Cintura (cm)', waist)),
+        button('Registrar medidas', () => { const w = weight.valueAsNumber, c = waist.valueAsNumber; if (!(w > 0 && w <= 400) && !(c > 0 && c <= 300)) return; const current = loadCoach(); saveCoach({ ...current, metrics: [...(current.metrics ?? []), { date: today, ...(w > 0 && w <= 400 ? { weight: w } : {}), ...(c > 0 && c <= 300 ? { waist: c } : {}) }] }); navigate('/coach/evolucao'); })));
+}
 export function dataScreen(root: HTMLElement): void { const p = page(root, 'Configurações e backup'); p.classList.add('coach-form-page'); const msg = h('div', { role: 'status', class: 'body' }); const file = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Selecionar backup', on: { change: () => { void (async () => { try {
             const f = file.files?.[0];
             if (!f)
