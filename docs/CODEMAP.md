@@ -24,7 +24,7 @@ Histórico anterior:
 - **i18n:** `@lingui/core@^4` (catalog `pt-BR.po` ainda vazio → identity fallback via `i18n._()`)
 - **Persistência:** `localStorage` (recorde, settings, idade, volumes) + `idb-keyval@^6` (profile, runHistory, recordedExercises)
 - **Áudio:** `Phaser.Sound` + Web Speech API (TTS pt-BR pro narrador) + `MidiPlayer` (sintetizador WebAudio próprio para `@tonejs/midi`)
-- **Deploy:** Cloudflare Pages (static); container Docker com nginx para self-host
+- **Deploy:** Cloudflare Pages, projeto `movemove` (`scripts/deploy.sh`); container Docker com nginx só para uso local
 - **E2E:** Playwright (HTTPS via mkcert; `--use-fake-device`)
 
 ## Estrutura
@@ -117,13 +117,13 @@ movemove/
 │     │  └─ narratorLines.ts     # frases do narrador por evento
 │     └─ ui/                     # overlays Phaser (HUD, EnergyBar, CameraBackdrop, FX)
 ├─ scripts/
-│  ├─ deploy.sh                  # build → rsync → docker compose up no server01
+│  ├─ deploy.sh                  # publica o dist/ no Cloudflare Pages (wrangler)
 │  ├─ pose-assets.mjs            # copia WASM do @mediapipe/tasks-vision para public/wasm/
 │  └─ coach-offline.mjs          # gera manifesto offline (sw.js precache list)
 ├─ public/
 │  ├─ manifest.webmanifest       # PWA (display: browser — sem standalone por causa de iOS+câmera)
 │  ├─ sw.js                      # Service Worker (gerado por coach-offline.mjs, precache 18 recursos)
-│  ├─ _headers                   # Cloudflare/nginx cache e CORS headers
+│  ├─ _headers                   # cabeçalhos do Cloudflare Pages (câmera, cache)
 │  ├─ icons/                     # 192/512
 │  ├─ coach/                     # assets estáticos do Coach (imagens landing)
 │  │  ├─ coach-hero.webp

@@ -182,7 +182,12 @@ MidiPlayer (WebAudio próprio)
 
 ---
 
-## Container Docker (deploy)
+## Produção
+
+Cloudflare Pages, projeto `movemove`, domínio `move.mundocapi.com` (desde 19/12/2026): `scripts/deploy.sh` publica o
+`dist/` com `wrangler pages deploy`. Os cabeçalhos vêm de `public/_headers`. Não há servidor de origem.
+
+## Container Docker (uso local)
 
 ```
 docker-compose.yml

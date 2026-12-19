@@ -5,10 +5,11 @@
 
 ## Produção
 
-O site (https://move.mundocapi.com; `move.callbit.com.br` redireciona 301 pra cá) é servido por um container
-`movemove-frontend` (nginx:alpine com o `dist/`), sem porta publicada, atrás de um Cloudflare Tunnel.
-**Este repositório é público: endereço de servidor, usuário e chave de acesso não entram aqui.** Eles ficam no mapa
-de servidores do workspace (`/Dev/CLAUDE.md`).
+O site (https://move.mundocapi.com; `move.callbit.com.br` redireciona 301 pra cá, por regra da Cloudflare) é
+servido pelo **Cloudflare Pages**, projeto `movemove` (`movemove-1nn.pages.dev`), desde 19/12/2026. Não há servidor
+nem container em produção. Cabeçalhos (câmera em `/app/`, cache do service worker, do modelo e dos bundles) ficam em
+`public/_headers`. O `Dockerfile` e o `docker/nginx.conf` servem só para rodar a imagem localmente.
+**Este repositório é público: endereço de servidor, usuário e chave de acesso não entram aqui.**
 
 ### Deploy
 
@@ -16,8 +17,8 @@ de servidores do workspace (`/Dev/CLAUDE.md`).
 npm run build && scripts/deploy.sh
 ```
 
-O script envia o `dist/`, reconstrói a imagem no servidor e guarda a anterior com a etiqueta `antes-<data>-<hora>`
-(o próprio script mostra como voltar atrás). Depois, conferir:
+O script publica o `dist/` com `wrangler pages deploy` (wrangler logado na conta). Cada publicação fica guardada no
+Pages; para voltar atrás, use Rollback em Workers & Pages → movemove → Deployments. Depois, conferir:
 
 ```bash
 curl -sI https://move.mundocapi.com/app/ | head -1
